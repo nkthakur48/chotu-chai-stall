@@ -11,11 +11,9 @@
 
 ## Run
 
-```
-python3 -m http.server 5500
-```
+Attendees: complete the [pre-workshop guide](pre-workshop-guide.md) first.
 
-Open <http://127.0.0.1:5500/> (landing page) or <http://127.0.0.1:5500/slides.html> (deck).
+Open the folder in VS Code with the **Live Server** extension, right-click `index.html` and choose **Open with Live Server**. It serves on <http://127.0.0.1:5500/>; the deck is at `/slides.html`.
 
 ## The chapters
 
@@ -36,8 +34,7 @@ Start with [`setup-check.html`](exercise/setup-check.html) to confirm your brows
 - `slides.html`: Reveal.js deck
 - `exercise/`: the chapter files above
 - `tools.js`: cricket/weather/calc tools (copied into `5-hands.html`); test with `node tools.test.mjs`
-- `check.mjs`: runs every exercise against the real model; `bench.html` + `run-bench.mjs`: tool-calling benchmark
-- `speaker-notes.md`, `pre-workshop-guide.md`: facilitator and attendee docs
+- `pre-workshop-guide.md`: attendee setup guide
 - `assets/`, `vendor/`: images, Reveal.js, fonts
 
 <p align="center">

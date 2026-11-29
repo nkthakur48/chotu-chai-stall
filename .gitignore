@@ -4,13 +4,9 @@
 !README.md
 !index.html
 !slides.html
-!speaker-notes.md
 !pre-workshop-guide.md
 !tools.js
 !tools.test.mjs
-!check.mjs
-!bench.html
-!run-bench.mjs
 !exercise/
 !exercise/*.html
 !exercise/*.js

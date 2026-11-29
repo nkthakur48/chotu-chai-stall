@@ -44,7 +44,7 @@ Easiest: right-click `index.html` in VS Code and choose **Open with Live Server*
 
 The model only loads from `http://`, not from a file you double-click.
 
-1. In VS Code, right-click `exercise/setup-check.html` and choose **Open with Live Server**. (No Live Server? In a terminal inside the folder run `python3 -m http.server 5500`, then open `http://127.0.0.1:5500/exercise/setup-check.html`.)
+1. In VS Code, right-click `exercise/setup-check.html` and choose **Open with Live Server**.
 2. The page checks your WebGPU, GPU features and free storage. You want green ticks.
 3. It also tells you whether the model is already downloaded. If not, press **Warm the kettle** and wait.
 
