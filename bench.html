@@ -1,0 +1,85 @@
+<!doctype html><meta charset="utf-8"><title>bench</title><pre id="log">starting…</pre>
+<script type="module">
+import { cricket, weather, calc } from "./tools.js";
+const MODEL = new URLSearchParams(location.search).get("model") || "LFM2.5-350M-q4f16_1-MLC";
+const log = (t) => (document.getElementById("log").textContent += "\n" + t);
+const TOOLS = { cricket, weather, calc };
+
+
+const SYSTEM = `You are Chotu, a cheerful helper at the Chai Stall.
+Your tools are cricket (live scores), weather (current weather) and calc (arithmetic only).
+To use a tool, reply with ONLY a tool call, written exactly like the examples. Never invent other tools.
+For greetings, jokes, recipes, history and chit-chat, reply normally with no tool.
+After a tool result, answer in one short sentence using only that result.`;
+
+// few-shot as real chat turns (different wording from the test questions below)
+const SHOTS = [
+  ["Kya Australia ka match chal raha hai?", '[TOOL cricket "Australia"]'],
+  ["Cricket mein kya chal raha hai?", '[TOOL cricket ""]'],
+  ["Who is winning the South Africa game?", '[TOOL cricket "South Africa"]'],
+  ["What's the score of the England match?", '[TOOL cricket "England"]'],
+  ["Kolkata mein barish hai?", '[TOOL weather "Kolkata"]'],
+  ["What's the weather like in Jaipur?", '[TOOL weather "Jaipur"]'],
+  ["2 chai at 10 and 1 samosa at 15?", '[TOOL calc "2*10+15"]'],
+  ["What do 3 samosa at 20 each come to?", '[TOOL calc "3*20"]'],
+  ["Chai kaise banti hai?", "Pani, patti, doodh aur adrak ubalo, phir chhan lo!"],
+  ["Samosa kisne banaya?", "Samosa Central Asia se aaya tha, bhai. Ab har chai ke saath milta hai!"],
+  ["Kuch mazedaar sunao.", "Chai ne kaha: main thodi si garam hoon, par dil se thandi!"],
+].flatMap(([u, a]) => [{ role: "user", content: u }, { role: "assistant", content: a }]);
+
+// [question, expected tool or null, arg/result check]
+const BAD = /^(team|city|expression|history|chai joke)$/i;
+const CASES = [
+  ["India ka score kya hai?", "cricket", (arg) => /india/i.test(arg)],
+  ["What's the score in the New Zealand match?", "cricket", (arg) => /new zealand|nz/i.test(arg)],
+  ["Aaj ka match kaisa chal raha hai?", "cricket", (arg) => !BAD.test(arg)],
+  ["Weather in Mumbai?", "weather", (arg) => /mumbai/i.test(arg)],
+  ["Will it rain in Pune today?", "weather", (arg) => /pune/i.test(arg)],
+  ["Delhi ka mausam batao", "weather", (arg) => /delhi/i.test(arg)],
+  ["Total for 3 chai at 15 and 2 samosa at 20?", "calc", (arg, out) => /= 85$/.test(out)],
+  ["What is 12 times 12?", "calc", (arg, out) => /= 144$/.test(out)],
+  ["Bill for 4 chai at 12 each?", "calc", (arg, out) => /= 48$/.test(out)],
+  ["Hello! Who are you?", null],
+  ["Tell me a short joke about chai.", null],
+  ["Thanks Chotu, you are the best!", null],
+  ["Tell me about the history of chai.", null],
+];
+
+const t0 = performance.now();
+const webllm = await import("https://esm.run/@mlc-ai/web-llm@0.2.89");
+const engine = await webllm.CreateMLCEngine(MODEL, { initProgressCallback: (p) => (document.title = p.text.slice(0, 80)) });
+const loadSec = ((performance.now() - t0) / 1000).toFixed(1);
+
+async function ask(messages) {
+  const t = performance.now();
+  const r = await engine.chat.completions.create({ messages, temperature: 0, max_tokens: 150 });
+  const sec = (performance.now() - t) / 1000;
+  return { text: r.choices[0].message.content.trim(), tps: r.usage.completion_tokens / sec };
+}
+const parse = (s) => s.match(/\[?TOOL\s+(\w+)\s+"?([^"\]\n]*)"?\s*\]?/);
+
+const rows = [];
+for (const [q, want, check] of CASES) {
+  const base = [{ role: "system", content: SYSTEM }, ...SHOTS, { role: "user", content: q }];
+  const a = await ask(base);
+  const m = parse(a.text);
+  const row = { q, want, got: m ? m[1] : null, raw: a.text, tps: +a.tps.toFixed(1) };
+  row.arg = m ? m[2] : null;
+  if (m && TOOLS[m[1]]) {
+    try { row.tool = await TOOLS[m[1]](m[2] ?? ""); } catch (e) { row.tool = "ERR " + e.message; }
+    const b = await ask([...base, { role: "assistant", content: a.text }, { role: "user", content: `TOOL RESULT:\n${row.tool}\n\nAnswer in one short sentence using only this result.` }]);
+    row.final = b.text;
+  }
+  row.callOk = want ? row.got === want && check(row.arg ?? "", row.tool ?? "") : !/TOOL/.test(row.raw);   // no-tool cases fail on any TOOL text
+  rows.push(row);
+}
+
+// persona + memory
+const mem = [{ role: "system", content: "You are Chotu, a talkative chai-stall helper. Speak in short, warm Hinglish." }];
+const say = async (u) => { mem.push({ role: "user", content: u }); const a = await ask(mem); mem.push({ role: "assistant", content: a.text }); return a.text; };
+const hi = await say("Hi! My name is Rahul.");
+const name = await say("Do you remember my name?");
+
+window.__result = { model: MODEL, loadSec, rows, persona: { hi, name, nameOk: /rahul/i.test(name) } };
+document.title = "DONE";
+</script>

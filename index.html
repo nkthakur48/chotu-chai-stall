@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chotu's Chai Stall: build an AI that works when the Wi-Fi doesn't</title>
+<meta name="description" content="A hands-on workshop: build a chatbot that runs in your browser. No server, no API key, $0.">
+<link href="vendor/fonts.css" rel="stylesheet">  <!-- optional: falls back to system fonts without it -->
+<script>document.documentElement.classList.add("js")</script>
+<style>
+  :root {
+    --bone: #f1f0ed; --step: #e7e6e1; --ink: #1f1b16; --brown: #8a4a1f; --saffron: #f4a30a;
+    --m: clamp(20px, 4.5vw, 64px);          /* the one pair of outer margins, used everywhere */
+    --gap: clamp(72px, 11vw, 160px);        /* between sections */
+    --ease: cubic-bezier(.2, .7, .2, 1);
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html { scroll-behavior: smooth; }
+  body { font: 18px/1.6 Inter, system-ui, -apple-system, sans-serif; color: var(--ink); background: var(--bone); -webkit-font-smoothing: antialiased; }
+  img { display: block; max-width: 100%; height: auto; }   /* the pictures are transparent cutouts (assets/cutout), so they sit on any colour */
+  a { color: inherit; }
+  :focus-visible { outline: 3px solid var(--saffron); outline-offset: 3px; }
+  .wrap { padding-inline: var(--m); max-width: 1520px; margin-inline: auto; }
+  h1, h2, h3 { font-weight: 800; letter-spacing: -.03em; line-height: 1; text-wrap: balance; }
+  h2 { font-size: clamp(40px, 5.4vw, 84px); }
+  h3 { font-size: clamp(26px, 2.5vw, 36px); letter-spacing: -.02em; line-height: 1.08; }
+  p { max-width: 58ch; }
+  .lede { font-size: 24px; line-height: 1.4; max-width: 34ch; }
+
+  /* buttons: flat, one fill, square corners, decided once */
+  .btn { display: inline-block; font: 700 18px/1 Inter, system-ui, sans-serif; padding: 20px 30px; text-decoration: none; background: var(--brown); color: #fff; transition: transform .2s var(--ease), background .2s; }
+  .btn:hover { transform: translateY(-3px); background: #6f3a16; }
+  .btn:active { transform: scale(.98); }
+  .btn.sun { background: var(--saffron); color: var(--ink); } .btn.sun:hover { background: #ffb52b; }
+  .btn.ink { background: var(--ink); color: var(--bone); } .btn.ink:hover { background: #000; }
+  .link { font-weight: 700; text-decoration: none; border-bottom: 3px solid var(--saffron); padding-bottom: 2px; transition: border-color .2s; }
+  .link:hover { border-bottom-color: currentColor; }
+
+  /* top bar: wordmark, a few links, one action */
+  .bar { display: flex; align-items: center; gap: clamp(16px, 3vw, 40px); padding-block: 20px; }
+  .bar .mark { font-weight: 800; font-size: 20px; letter-spacing: -.02em; text-decoration: none; margin-right: auto; }
+  .bar nav { display: flex; gap: clamp(16px, 2.4vw, 32px); }
+  .bar nav a { text-decoration: none; font-weight: 600; }
+  .bar nav a:hover { text-decoration: underline; text-decoration-thickness: 3px; text-decoration-color: var(--saffron); text-underline-offset: 6px; }
+  .bar .btn { padding: 14px 22px; font-size: 16px; }
+
+  /* hero: the big words on the left, Chotu large in a field of brown on the right */
+  .hero { display: grid; grid-template-columns: 1.05fr .95fr; min-height: min(780px, 92svh); }
+  .hero .words { padding: clamp(32px, 6vw, 96px) var(--m); padding-right: clamp(24px, 4vw, 64px); display: flex; flex-direction: column; justify-content: center; gap: clamp(24px, 3vw, 40px); }
+  .hero h1 { font-size: clamp(56px, 8.4vw, 148px); line-height: .92; letter-spacing: -.04em; }
+  .hero .field { background: var(--brown); display: grid; place-items: center; padding: clamp(24px, 4vw, 64px); overflow: hidden; }
+  .hero .disc { width: min(100%, 760px); display: grid; place-items: center; }
+  .hero .disc img { width: 100%; animation: bob 7s ease-in-out infinite; }
+  @keyframes bob { 50% { transform: translateY(-12px); } }
+  .hero .cta { display: flex; flex-wrap: wrap; gap: 14px 26px; align-items: center; }
+
+  /* banner 1: the Wi-Fi goes off */
+  .banner { background: var(--saffron); }
+  .banner .wrap { display: grid; grid-template-columns: 1.25fr 1fr; gap: clamp(28px, 5vw, 80px); align-items: center; padding-block: clamp(40px, 6vw, 88px); }
+  .banner .pic img { width: 100%; }
+  .banner .copy { display: grid; gap: 22px; }
+
+  /* get ready: kettle and the real steps */
+  .ready { margin-top: var(--gap); }
+  .ready .wrap { display: grid; grid-template-columns: .9fr 1.1fr; gap: clamp(28px, 6vw, 96px); align-items: center; }
+  .ready .pic img { width: 100%; }
+  .ready .copy { display: grid; gap: 26px; }
+  .ready ol { padding-left: 1.3em; display: grid; gap: 14px; max-width: 54ch; }
+  .ready ol li::marker { font-weight: 800; color: var(--brown); }
+  .note { background: var(--step); padding: 18px 22px; max-width: 54ch; font-size: 16px; }
+  code { font: 600 16px ui-monospace, Menlo, monospace; background: var(--step); color: var(--ink); padding: .1em .4em; }
+  .note code { background: var(--bone); }
+
+  /* the stamp card: one object, five stamps */
+  .stamps { background: var(--brown); color: #fff; margin-top: var(--gap); }
+  .stamps .wrap { padding-block: clamp(56px, 8vw, 120px); display: grid; gap: clamp(28px, 4vw, 56px); }
+  .stamps h2 { max-width: 14ch; }
+  .card { background: var(--bone); color: var(--ink); display: grid; grid-template-columns: repeat(5, 1fr); gap: clamp(8px, 2vw, 32px); padding: clamp(20px, 3.4vw, 52px); }
+  .card figure { display: grid; justify-items: center; gap: 10px; text-align: center; }
+  .card img { width: min(100%, 170px); }
+  .card b { font-size: 18px; }
+  .card span { font-size: 16px; max-width: 18ch; }
+
+  /* chapters: big alternating rows, a tone step apart */
+  .chapters { margin-top: var(--gap); }
+  .chapters > .wrap > h2 { max-width: 16ch; margin-bottom: clamp(24px, 4vw, 56px); }
+  .row { background: var(--step); }
+  .row:nth-of-type(even) { background: var(--bone); }
+  .row .wrap { display: grid; grid-template-columns: minmax(200px, 380px) 1fr; gap: clamp(24px, 6vw, 96px); align-items: center; padding-block: clamp(28px, 4vw, 56px); }
+  .row:nth-of-type(even) .wrap { grid-template-columns: 1fr minmax(200px, 380px); }
+  .row:nth-of-type(even) .pic { order: 2; }
+  .row .pic img { width: 100%; }
+  .row .copy { display: grid; gap: 16px; justify-items: start; }
+  .row .get { display: flex; align-items: center; gap: 18px; margin-top: 6px; }
+  .row .get img { width: 52px; }
+
+  /* banner 2: one file */
+  .parcel { background: var(--brown); color: #fff; margin-top: var(--gap); }
+  .parcel .wrap { display: grid; grid-template-columns: 1fr minmax(240px, 420px); gap: clamp(28px, 6vw, 96px); align-items: center; padding-block: clamp(48px, 7vw, 104px); }
+  .parcel .copy { display: grid; gap: 24px; justify-items: start; }
+  .parcel .pic img { width: 100%; }
+
+  /* footer: the name comes back at full width */
+  footer { background: var(--saffron); }
+  footer .wrap { padding-block: clamp(40px, 6vw, 88px) 32px; display: grid; gap: 28px; }
+  footer .big { font-size: clamp(56px, 13.6vw, 230px); font-weight: 800; letter-spacing: -.05em; line-height: .86; }
+  footer .meta { display: flex; flex-wrap: wrap; gap: 8px 32px; justify-content: space-between; font-size: 16px; }
+  footer .meta p { max-width: 62ch; }
+
+  /* entrances: parts of each section rise in turn; nothing stays hidden without script */
+  .js .rise { opacity: 0; transform: translateY(28px); transition: opacity .8s var(--ease) calc(var(--i, 0) * 90ms), transform .8s var(--ease) calc(var(--i, 0) * 90ms); }
+  .js .rise.in { opacity: 1; transform: none; }
+  .js .rise.done { transition: none; }                                   /* entered: give hover and press their own quick transitions back */
+  .js .btn.rise.done { transition: transform .2s var(--ease), background .2s; }
+  @media (prefers-reduced-motion: reduce) { .js .rise { opacity: 1; transform: none; transition: none; } .hero .disc img { animation: none; } html { scroll-behavior: auto; } .btn, .link { transition: none; } }
+
+  @media (max-width: 900px) {
+    .hero { grid-template-columns: 1fr; min-height: 0; } .hero .field { order: 2; } .hero .words { padding-right: var(--m); } .hero .field { padding: var(--m); } .hero .disc { width: min(100%, 560px); }
+    .banner .wrap, .ready .wrap, .parcel .wrap { grid-template-columns: 1fr; }
+    .row .wrap, .row:nth-of-type(even) .wrap { grid-template-columns: 1fr; } .row:nth-of-type(even) .pic { order: 0; } .row .pic { max-width: 300px; }
+    .card { grid-template-columns: repeat(2, 1fr); } .bar nav { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<header class="wrap bar">
+  <a class="mark" href="#top">Chotu's Chai Stall</a>
+  <nav aria-label="Sections"><a href="#ready">Get ready</a><a href="#stamps">Stamps</a><a href="#chapters">Chapters</a><a href="slides.html">Slides</a></nav>
+  <a class="btn" href="exercise/setup-check.html">Check my laptop</a>
+</header>
+
+<main id="top">
+
+  <section class="hero" aria-labelledby="h1">
+    <div class="words">
+      <h1 id="h1" class="rise">Chotu's Chai Stall</h1>
+      <p class="lede rise" style="--i:1">Build an AI that works when the Wi-Fi doesn't. A chatbot in your browser: no server, no API key, $0.</p>
+      <div class="cta rise" style="--i:2">
+        <a class="btn" href="exercise/setup-check.html">Check my laptop</a>
+        <a class="link" href="slides.html">Open the slides</a>
+      </div>
+    </div>
+    <div class="field">
+      <div class="disc"><img src="assets/cutout/title.png" width="850" height="827" alt="Chotu, a glass of chai, at his stall with a crossed-out Wi-Fi symbol above"></div>
+    </div>
+  </section>
+
+  <section class="banner" aria-labelledby="h-wifi">
+    <div class="wrap">
+      <div class="pic"><img class="rise" src="assets/cutout/cold-open.png" width="899" height="433" alt="A queue at a chai stall counter, with a crossed-out cloud above a laptop"></div>
+      <div class="copy">
+        <h2 id="h-wifi" class="rise">Wi-Fi off. Still answering.</h2>
+        <p class="rise" style="--i:1">The tower drops at 6 pm and a cloud bot stops mid-order. Chotu runs on your laptop's own graphics chip, so he carries on. Nothing leaves your machine.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="ready" id="ready" aria-labelledby="h-ready">
+    <div class="wrap">
+      <div class="pic"><img class="rise" src="assets/cutout/kettle.png" width="843" height="487" alt="Chotu beside a steel kettle on a small stove"></div>
+      <div class="copy">
+        <h2 id="h-ready" class="rise">Get ready once</h2>
+        <ol class="rise" style="--i:1">
+          <li>Use <b>Chrome</b> or <b>Edge</b>, up to date.</li>
+          <li>Open the setup check. Green ticks mean your graphics chip can run it.</li>
+          <li>Press <b>Warm the kettle</b>: about 700 MB, the first time only. The bar can sit still for a minute while the first big file arrives.</li>
+          <li>Open each chapter below once, so the browser keeps its code too.</li>
+        </ol>
+        <p class="note rise" style="--i:2">Stay on this address: <code id="origin"></code>. The browser keeps the model per address, so <code>localhost</code> and <code>127.0.0.1</code> download it twice.</p>
+        <div class="rise" style="--i:3"><a class="btn" href="exercise/setup-check.html">Is my tab ready?</a></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="stamps" id="stamps" aria-labelledby="h-stamps">
+    <div class="wrap">
+      <h2 id="h-stamps" class="rise">Five stamps, one chatbot</h2>
+      <div class="card" role="list">
+        <figure role="listitem"><img class="rise" src="assets/cutout/stamp-brain.png" width="358" height="360" alt=""><b class="rise" style="--i:1">Brain</b><span class="rise" style="--i:2">A model, in your tab</span></figure>
+        <figure role="listitem"><img class="rise" src="assets/cutout/stamp-masala.png" width="358" height="360" alt=""><b class="rise" style="--i:1">Masala</b><span class="rise" style="--i:2">A personality</span></figure>
+        <figure role="listitem"><img class="rise" src="assets/cutout/stamp-memory.png" width="358" height="360" alt=""><b class="rise" style="--i:1">Memory</b><span class="rise" style="--i:2">He remembers you</span></figure>
+        <figure role="listitem"><img class="rise" src="assets/cutout/stamp-hands.png" width="358" height="360" alt=""><b class="rise" style="--i:1">Hands</b><span class="rise" style="--i:2">Orders, bills, live scores</span></figure>
+        <figure role="listitem"><img class="rise" src="assets/cutout/stamp-parcel.png" width="358" height="360" alt=""><b class="rise" style="--i:1">Parcel</b><span class="rise" style="--i:2">One file, online</span></figure>
+      </div>
+    </div>
+  </section>
+
+  <section class="chapters" id="chapters" aria-labelledby="h-ch">
+    <div class="wrap"><h2 id="h-ch" class="rise">Build it chapter by chapter</h2></div>
+
+    <article class="row"><div class="wrap">
+      <div class="pic"><img class="rise" src="assets/cutout/stall.png" width="676" height="800" alt="Chotu on a stool beside a closed stall shutter"></div>
+      <div class="copy"><h3 class="rise" style="--i:1">The stall is shut</h3><p class="rise" style="--i:2">The starting file. Chotu is asleep and the page is empty. This is where you begin typing.</p><div class="get"><a class="btn ink rise" style="--i:3" href="exercise/0-stall.html">Open 0-stall</a></div></div>
+    </div></article>
+
+    <article class="row"><div class="wrap">
+      <div class="pic"><img class="rise" src="assets/cutout/brain.png" width="626" height="800" alt="Chotu stretching awake, with a spark above his head"></div>
+      <div class="copy"><h3 class="rise" style="--i:1">Chotu gets a brain</h3><p class="rise" style="--i:2">Load the model into the tab, then make him talk word by word with <code>stream: true</code>.</p><div class="get"><a class="btn rise" style="--i:3" href="exercise/1-brain.html">Open 1-brain</a><img class="rise" style="--i:3" src="assets/cutout/stamp-brain.png" width="358" height="360" alt="Brain stamp"></div></div>
+    </div></article>
+
+    <article class="row"><div class="wrap">
+      <div class="pic"><img class="rise" src="assets/cutout/masala.png" width="783" height="763" alt="Chotu in a turban holding a tin of chillies"></div>
+      <div class="copy"><h3 class="rise" style="--i:1">Chotu gets masala</h3><p class="rise" style="--i:2">A personality, with one system message. Make him a pirate, a commentator or a strict teacher.</p><div class="get"><a class="btn rise" style="--i:3" href="exercise/2-masala.html">Open 2-masala</a><img class="rise" style="--i:3" src="assets/cutout/stamp-masala.png" width="358" height="360" alt="Masala stamp"></div></div>
+    </div></article>
+
+    <article class="row"><div class="wrap">
+      <div class="pic"><img class="rise" src="assets/cutout/memory.png" width="571" height="763" alt="Chotu hugging a thick ledger book"></div>
+      <div class="copy"><h3 class="rise" style="--i:1">He remembers the regulars</h3><p class="rise" style="--i:2">Keep the conversation in an array, and he remembers you, even after a page refresh.</p><div class="get"><a class="btn rise" style="--i:3" href="exercise/3-memory.html">Open 3-memory</a><img class="rise" style="--i:3" src="assets/cutout/stamp-memory.png" width="358" height="360" alt="Memory stamp"></div></div>
+    </div></article>
+
+    <article class="row"><div class="wrap">
+      <div class="pic"><img class="rise" src="assets/cutout/counter.png" width="728" height="800" alt="Chotu behind a chai stall counter with a menu board"></div>
+      <div class="copy"><h3 class="rise" style="--i:1">Put up the menu board</h3><p class="rise" style="--i:2">A finished chat window with the Chai Stall menu in rupees. Change a price and ask again: he follows.</p><div class="get"><a class="btn ink rise" style="--i:3" href="exercise/4-counter.html">Open 4-counter</a></div></div>
+    </div></article>
+
+    <article class="row"><div class="wrap">
+      <div class="pic"><img class="rise" src="assets/cutout/hands.png" width="800" height="661" alt="Chotu with four arms holding a bat, an umbrella, a calculator and a kettle"></div>
+      <div class="copy"><h3 class="rise" style="--i:1">Chotu gets hands</h3><p class="rise" style="--i:2">Order from the menu and keep a running bill, then ask for a live cricket score or the weather. The model asks, your code fetches.</p><div class="get"><a class="btn rise" style="--i:3" href="exercise/5-hands.html">Open 5-hands</a><img class="rise" style="--i:3" src="assets/cutout/stamp-hands.png" width="358" height="360" alt="Hands stamp"></div></div>
+    </div></article>
+  </section>
+
+  <section class="parcel" aria-labelledby="h-parcel">
+    <div class="wrap">
+      <div class="copy">
+        <h2 id="h-parcel" class="rise">One file. Share it.</h2>
+        <p class="rise" style="--i:1">Save <code>5-hands.html</code> as <code>index.html</code>, drop it on Netlify or GitHub Pages, and send the link. That is the whole stall.</p>
+        <div class="rise" style="--i:2"><a class="btn sun" href="slides.html">Follow along in the slides</a></div>
+      </div>
+      <div class="pic"><img class="rise" style="--i:1" src="assets/cutout/parcel.png" width="790" height="768" alt="Chotu beside a parcel tied with string"></div>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="big rise" aria-hidden="true">Chotu's Chai Stall</div>
+    <div class="meta">
+      <p>A hands-on session with Nishant Kumar Thakur, for the codebasics webinar. The model is LFM2.5-1.2B (4-bit), downloaded from Hugging Face and run on your graphics chip with WebLLM and WebGPU. Cricket scores come from ESPN's public scoreboard and the weather from Open-Meteo. Neither needs a key.</p>
+      <p><a class="link" href="slides.html">Slides</a> · <a class="link" href="exercise/setup-check.html">Setup check</a></p>
+    </div>
+  </div>
+</footer>
+
+<script>
+  document.getElementById("origin").textContent = location.origin;
+  // entrances: each part of a section rises in turn, once
+  const io = new IntersectionObserver((entries) => entries.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("in"); setTimeout(() => e.target.classList.add("done"), 1600); io.unobserve(e.target); } }), { threshold: 0.12, rootMargin: "0px 0px -6% 0px" });
+  document.querySelectorAll(".rise").forEach((el) => io.observe(el));
+</script>
+</body>
+</html>

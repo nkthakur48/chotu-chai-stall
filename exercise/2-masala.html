@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>2 · Masala</title>
+</head>
+<body>
+  <script src="stall.js"></script>  <!-- Chotu, your stamp card and your next quest -->
+
+  <p id="status">No brain yet.</p>
+  <input id="input" placeholder="Ask something...">
+  <button id="send">Send</button>
+  <p id="output"></p>
+
+  <script type="module">
+    const statusEl = document.getElementById("status");
+    const outputEl = document.getElementById("output");
+
+    // ---- Chapter 1 · a brain ----
+    // The model downloads from Hugging Face the first time, then your browser keeps it. Later: no internet needed.
+    import { CreateMLCEngine } from
+      "https://esm.run/@mlc-ai/web-llm@0.2.89";
+
+    const engine = await CreateMLCEngine(
+      "LFM2.5-1.2B-Instruct-q4f16_1-MLC", {
+        initProgressCallback: ({ text }) => {
+          statusEl.textContent = text;
+        }
+      }
+    );
+    statusEl.textContent = "Chotu is awake!";
+
+    // ---- Chapter 2 · masala ----
+    // ✏️ Your turn: change this sentence. A pirate? A cricket commentator? A strict teacher?
+    const system = {
+      role: "system",
+      content: "Your name is Chotu. You are a cheerful helper at the Chai Stall. " +
+               "Answer in 1-2 short sentences. " +
+               "If the customer tells you their name, remember it."
+    };
+
+    async function ask(userText) {
+      const chunks = await engine.chat.completions.create({
+        messages: [system, { role: "user", content: userText }],   // personality goes first
+        stream: true,
+      });
+
+      let reply = "";
+      for await (const chunk of chunks) {
+        reply += chunk.choices[0]?.delta.content || "";
+        outputEl.textContent = reply;
+      }
+    }
+
+    // Hands your code to the page: it calls ask() when you press Send. Nothing to change here.
+    nest.start(ask, typeof engine === "undefined" ? null : engine);
+  </script>
+</body>
+</html>

@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Chotu</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    :root { --bg: #f6efe3; --ink: #1f1b16; --muted: #6b6258; --accent: #8a4a1f; --saffron: #f4a30a; --line: #e0d3bf; --code: #efe4d0; --warn: #8a5300; }
+    body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--ink); height: 100vh; display: flex; flex-direction: column; }
+    code, pre, #model-tag, #loading-status, .status-pill, .message.meta { font-family: ui-monospace, monospace; }
+
+    /* loading screen */
+    #loading { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; gap: 1rem; padding: 2rem; text-align: center; }
+    #loading h2 { font-size: 1.5rem; font-weight: 800; }
+    #model-tag, .status-pill { font-size: .7rem; font-weight: 600; color: var(--accent); background: #fff3d6; border: 1px solid #f0d9a3; border-radius: 999px; padding: .25rem .8rem; }
+    #loading-status { color: var(--muted); font-size: .8rem; min-height: 1.4em; }
+    .progress-bar { width: 320px; max-width: 100%; height: 8px; background: var(--code); border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
+    .progress-fill { height: 100%; width: 0%; background: var(--accent); transition: width .3s; }
+
+    /* chat */
+    #app { display: none; flex-direction: column; height: 100vh; max-width: 860px; width: 100%; margin: 0 auto; }
+    .header { padding: .8rem 1.2rem; display: flex; align-items: center; justify-content: space-between; border-bottom: 2px solid var(--line); }
+    .header-title { display: flex; align-items: center; gap: .6rem; }
+    .header-title img { width: 38px; height: 38px; object-fit: contain; mix-blend-mode: multiply; }
+    .header h1 { font-size: 1.3rem; font-weight: 800; }
+    .status-pill { display: inline-flex; align-items: center; gap: .4rem; text-transform: uppercase; letter-spacing: .03em; }
+    .status-pill .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--saffron); }
+    #clear-btn, #menu-btn { background: #fff; border: 2px solid var(--line); color: var(--muted); padding: .3rem .8rem; border-radius: 8px; cursor: pointer; font: inherit; font-size: .8rem; }
+    #clear-btn:hover, #menu-btn:hover { color: var(--ink); border-color: var(--accent); }
+    #chat-messages { flex: 1; overflow-y: auto; padding: 1.2rem; display: flex; flex-direction: column; gap: .7rem; }
+    .message { max-width: 80%; padding: .65rem .95rem; line-height: 1.55; font-size: .95rem; word-wrap: break-word; white-space: pre-wrap; }
+    .message.user { align-self: flex-end; background: var(--accent); color: #fff; border-radius: 14px 14px 0 14px; }
+    .message.assistant, .message.thinking { align-self: flex-start; background: #fff; border: 2px solid var(--line); border-radius: 14px 14px 14px 0; }
+    .message.thinking { color: var(--muted); font-style: italic; }
+    .message.welcome { align-self: center; color: var(--muted); font-size: .85rem; text-align: center; max-width: 90%; }
+    .message.meta { align-self: flex-start; padding: 0 0 0 .3rem; font-size: .65rem; color: var(--accent); margin-top: -.4rem; }
+    .input-bar { display: flex; gap: .6rem; padding: .9rem 1.2rem; border-top: 2px solid var(--line); }
+    .input-bar input { flex: 1; padding: .6rem .9rem; background: #fff; border: 2px solid var(--line); border-radius: 8px; color: var(--ink); font: inherit; font-size: .95rem; outline: none; }
+    .input-bar input:focus { border-color: var(--accent); }
+    .input-bar button { padding: .6rem 1.3rem; background: var(--accent); color: #fff; border: 0; border-radius: 8px; font: inherit; font-size: .95rem; font-weight: 600; cursor: pointer; }
+    .input-bar button:disabled { opacity: .4; cursor: default; }
+
+    /* tools: a card in the chat, and a running log on the right */
+    .tool-bar { padding: .4rem 1.2rem; font-size: .8rem; font-weight: 600; color: var(--warn); background: #fff3d6; border-bottom: 2px solid #f0d9a3; }
+    .message.tool-call { align-self: center; max-width: 90%; font-size: .82rem; border-radius: 8px; background: #fff3d6; color: var(--warn); border: 2px solid #f0d9a3; font-style: italic; text-align: center; }
+    .message.card { align-self: flex-start; max-width: 90%; background: #fff; border: 2px solid var(--line); border-left: 6px solid var(--saffron); border-radius: 8px; font-size: .88rem; line-height: 1.5; }
+    /* the menu board */
+    .message.menu { align-self: flex-start; width: min(92%, 420px); background: #fffdf7; border: 3px solid var(--accent); border-radius: 12px; white-space: normal; padding: .65rem 1.1rem .8rem; box-shadow: 0 2px 0 var(--line); }
+    .menu-title { display: block; text-align: center; font-size: 1.05rem; font-weight: 800; color: var(--accent); letter-spacing: .02em; padding-bottom: .5rem; margin-bottom: .2rem; border-bottom: 2px dashed var(--line); }
+    .menu-section { margin: .5rem 0 .1rem; font-size: .72rem; font-weight: 800; text-transform: uppercase; letter-spacing: .1em; color: var(--warn); }
+    .menu-item { display: flex; align-items: baseline; gap: .4rem; font-size: .9rem; line-height: 1.45; }
+    .menu-item i { flex: 1; border-bottom: 2px dotted #cdbda3; transform: translateY(-.25em); }
+    .menu-item b { font-weight: 700; }
+    .menu-ask { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .6rem; }
+    .menu-ask button { font: inherit; font-size: .82rem; padding: .3rem .8rem; border-radius: 999px; border: 2px solid var(--line); background: #fff; color: var(--ink); cursor: pointer; text-align: left; }
+    .menu-ask button:hover { border-color: var(--accent); background: #fff3d6; }
+    .menu small { display: block; color: var(--muted); margin-top: .5rem; font-size: .76rem; }
+    /* the running order, above the chat */
+    #order-bar { display: none; align-items: center; gap: .45rem; flex-wrap: wrap; padding: .45rem 1.2rem; background: #fff3d6; border-bottom: 2px solid #f0d9a3; font-size: .85rem; }
+    #order-bar.on { display: flex; }
+    #order-bar .order-label { font-weight: 800; color: var(--warn); }
+    #order-bar .order-chip { display: inline-flex; align-items: center; gap: .35rem; background: #fff; border: 2px solid var(--line); border-radius: 999px; padding: .1rem .25rem .1rem .7rem; }
+    #order-bar .order-chip button { width: 1.45rem; height: 1.45rem; border-radius: 50%; border: 0; background: var(--code); color: var(--ink); font: inherit; font-weight: 800; cursor: pointer; line-height: 1; }
+    #order-bar .order-chip button:hover { background: #f0d9a3; }
+    #order-bar .order-total { margin-left: auto; font-weight: 800; }
+    #order-bar .order-act { font: inherit; font-size: .8rem; font-weight: 600; padding: .2rem .7rem; border-radius: 8px; border: 2px solid var(--line); background: #fff; color: var(--muted); cursor: pointer; }
+    #order-bar .order-act:hover { color: var(--ink); border-color: var(--accent); }
+    .menu-item .add { flex: none; width: 1.55rem; height: 1.55rem; margin-left: .25rem; border-radius: 50%; border: 2px solid var(--accent); background: #fff; color: var(--accent); font: inherit; font-weight: 800; line-height: 1; cursor: pointer; }
+    .menu-item .add:hover { background: var(--accent); color: #fff; }
+    #app.with-log { max-width: none; flex-direction: row; }
+    .chat-col { flex: 3; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+    #log { flex: 1; min-width: 0; overflow-y: auto; border-left: 2px solid var(--line); background: var(--code); padding: 0 1rem 1rem; }
+    .log-head { position: sticky; top: 0; background: var(--code); padding: .9rem 0 .6rem; font-size: .7rem; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); display: flex; justify-content: space-between; }
+    .log-head span { font-weight: 600; text-transform: none; letter-spacing: 0; }
+    #tool-list { list-style: none; display: flex; flex-direction: column; gap: .6rem; }
+    #tool-list:empty::before { content: "Tool calls and their results show up here."; font-size: .8rem; color: var(--muted); }
+    #tool-list li { background: #fff; border: 2px solid var(--line); border-radius: 8px; padding: .55rem .7rem; font-size: .75rem; }
+    #tool-list li div { font: 600 .75rem ui-monospace, monospace; color: var(--warn); word-break: break-word; }
+    #tool-list small { display: block; color: var(--muted); margin: .15rem 0 .4rem; }
+    #tool-list pre { font-size: .72rem; color: var(--ink); white-space: pre-wrap; word-break: break-word; }
+    @media (max-width: 900px) { #app.with-log { flex-direction: column; } #log { flex: none; max-height: 35%; border-left: 0; border-top: 2px solid var(--line); } }
+  </style>
+</head>
+<body>
+
+  <!-- Loading screen (visible while the model downloads) -->
+  <div id="loading">
+    <img src="../assets/story/kettle.png" alt="" style="height:130px;mix-blend-mode:multiply" onerror="this.remove()">
+    <h2>Chotu is warming the kettle</h2>
+    <div id="model-tag">LFM2.5-1.2B · q4f16 · WebGPU</div>
+    <div class="progress-bar"><div class="progress-fill" id="progress"></div></div>
+    <div id="loading-status">Initializing...</div>
+  </div>
+
+  <!-- Chat app (hidden until the model is ready) -->
+  <div id="app" class="with-log">
+    <div class="chat-col">
+      <div class="header">
+        <div class="header-title">
+          <img src="../assets/story/character.png" alt="" onerror="this.remove()">
+          <h1 id="agent-name">Chotu</h1>
+        </div>
+        <div style="display:flex; align-items:center; gap:.7rem;">
+          <span class="status-pill"><span class="dot"></span>Local · GPU</span>
+          <button id="menu-btn">Menu</button>
+          <button id="clear-btn">Clear Chat</button>
+        </div>
+      </div>
+      <div class="tool-bar">Tools: order and bill (from the menu), calculator, live cricket score, weather</div>
+      <div id="order-bar"></div>
+      <div id="chat-messages"></div>
+      <div class="input-bar">
+        <input type="text" id="input" placeholder="Order something, ask for your total, a score or the weather..." />
+        <button id="send">Send</button>
+      </div>
+    </div>
+    <aside id="log">
+      <div class="log-head">Tool log <span id="tool-count">0 tool calls</span></div>
+      <ul id="tool-list"></ul>
+    </aside>
+  </div>
+
+  <script src="stall.js" data-page="5"></script>  <!-- Chotu and your stamp card: workshop only, the page works without it -->
+  <script type="module">
+    import { CreateMLCEngine } from "https://esm.run/@mlc-ai/web-llm@0.2.89";
+
+    // ============================================================
+    // CUSTOMIZE YOUR AGENT HERE
+    // ============================================================
+    const AGENT_NAME = "Chotu";
+    // The Chai Stall menu, prices in rupees. Edit it: the menu board is drawn from it and Chotu answers from it.
+    const MENU = {
+      "Chai": [["Cutting chai", 10], ["Masala chai", 15], ["Ginger chai", 15], ["Elaichi chai", 20], ["Kulhad chai", 25]],
+      "Snacks": [["Samosa", 20], ["Vada pav", 25], ["Bun maska", 30], ["Pakoda", 30]],
+    };
+    const SYSTEM_PROMPT = `Your name is Chotu. You are a cheerful helper at the Chai Stall. Answer in 1-2 short sentences. If the customer tells you their name, remember it.` + menuForPrompt();
+    const WELCOME_MESSAGE = "Namaste! I'm Chotu. Order from the menu (tap + or just say it), ask for your total, or ask for a live cricket score or the weather.";
+    // ============================================================
+
+    // Turns MENU into text for Chotu. Without it a small model invents prices (we saw "a samosa is typically 40 to 60 rupees").
+    // The "cheapest chai" line is worked out here, because the model gets that one wrong on its own.
+    function menuForPrompt() {
+      const section = (name) => `${name}: ${MENU[name].map(([item, price]) => `${item} ₹${price}`).join(", ")}.`;
+      const cheapest = [...(MENU.Chai || Object.values(MENU)[0])].sort((a, b) => a[1] - b[1])[0];
+      return `\nOur menu, prices in rupees.\n${Object.keys(MENU).map(section).join("\n")}\nThe cheapest chai is ${cheapest[0]} ₹${cheapest[1]}.\nOnly quote prices from this menu. If something is not on the menu, say we don't sell it.`;
+    }
+
+    const loadingEl = document.getElementById("loading");
+    const appEl = document.getElementById("app");
+    const progressEl = document.getElementById("progress");
+    const loadingStatus = document.getElementById("loading-status");
+    const chatMessages = document.getElementById("chat-messages");
+    const inputEl = document.getElementById("input");
+    const sendBtn = document.getElementById("send");
+    const clearBtn = document.getElementById("clear-btn");
+
+    document.getElementById("agent-name").textContent = AGENT_NAME;
+    document.title = AGENT_NAME;
+
+    // --- Load the model (Hugging Face the first time, your browser's cache after that) ---
+    const engine = await CreateMLCEngine("LFM2.5-1.2B-Instruct-q4f16_1-MLC", {
+      initProgressCallback: ({ text, progress }) => {
+        loadingStatus.textContent = text;
+        if (progress !== undefined) progressEl.style.width = (progress * 100) + "%";
+      }
+    });
+
+    loadingEl.style.display = "none";
+    appEl.style.display = "flex";
+
+    // --- DOM helpers (textContent only: nothing the model or a tool says is ever run as HTML) ---
+    function addMessage(type, text) {
+      const div = document.createElement("div");
+      div.className = "message " + type;
+      div.textContent = text;
+      chatMessages.appendChild(div);
+      chatMessages.scrollTop = chatMessages.scrollHeight;
+      return div;
+    }
+    let generating = false;
+    function setInputEnabled(enabled) {
+      sendBtn.disabled = !enabled;
+      inputEl.disabled = !enabled;
+      generating = !enabled;
+    }
+
+    const toolCountEl = document.getElementById("tool-count");
+    const toolListEl = document.getElementById("tool-list");
+    const logEl = document.getElementById("log");
+
+    // ============================================================
+    // THE HANDS: three tools. Each one is a plain function that returns text.
+    // (cricket and weather call free APIs that need no key.)
+    // ============================================================
+    // Browser-safe tools: same code runs in Node (tests) and in the workshop HTML.
+    const J = async (url) => { const r = await fetch(url); if (!r.ok) throw new Error(`${r.status} ${url}`); return r.json(); };
+
+    // Cricket: ESPN public scoreboard (no key, CORS *). Matches `query` against team/series; empty = anything live.
+    async function cricket(query = "") {
+      const j = await J("https://site.web.api.espn.com/apis/personalized/v2/scoreboard/header?sport=cricket");
+      const all = j.sports[0].leagues.flatMap((l) => (l.events || []).map((e) => ({ l: l.name, e })));
+      const q = query.toLowerCase();
+      const hit = all.filter(({ l, e }) => `${l} ${e.name}`.toLowerCase().includes(q));
+      const rows = (hit.length ? hit : all)   // nothing matched (e.g. "live scores")? show what's live instead
+        .sort((a, b) => (b.e.status === "in") - (a.e.status === "in"))   // live first
+        .slice(0, 3)
+        .map(({ l, e }) => {
+          const f = e.fullStatus || {};
+          return `${e.name} (${l}) - ${e.status === "in" ? "LIVE" : e.status}${f.session ? ", " + f.session : ""}\n` +
+            e.competitors.map((c) => `  ${c.displayName}: ${c.score || "yet to bat"}`).join("\n") +
+            `\n  Status: ${f.longSummary || e.summary}`;   // ESPN's own "X lead by N runs" line, so the model never works out who is ahead
+        })
+        .join("\n\n");
+      return rows || `No cricket matches found for "${query}".`;
+    }
+
+    // Weather: Open-Meteo geocode + current conditions (no key, CORS *).
+    const WMO = { 0: "clear", 1: "mostly clear", 2: "partly cloudy", 3: "overcast", 45: "fog", 51: "drizzle", 61: "rain", 63: "moderate rain", 65: "heavy rain", 80: "showers", 95: "thunderstorm" };
+    async function weather(city) {
+      const g = (await J(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1`)).results?.[0];
+      if (!g) return `Could not find ${city}.`;
+      const c = (await J(`https://api.open-meteo.com/v1/forecast?latitude=${g.latitude}&longitude=${g.longitude}&current=temperature_2m,relative_humidity_2m,weather_code&timezone=auto`)).current;
+      return `${g.name}: ${c.temperature_2m}°C, ${WMO[c.weather_code] ?? "code " + c.weather_code}, humidity ${c.relative_humidity_2m}%`;
+    }
+
+    // Calculator: only digits and + - * / ( ) . % are allowed through to Function().
+    async function calc(expr) {
+      if (!/^[\d+\-*/().%\s]+$/.test(expr)) return `Cannot calculate "${expr}".`;
+      return `${expr} = ${Function(`"use strict";return (${expr})`)()}`;
+    }
+
+    const TOOLS = { cricket, weather, calc };
+
+    // The tool prompt. A small model only follows it if it sees examples, so SHOTS are real chat turns it copies from.
+    const TOOL_PROMPT = `You are Chotu, a cheerful helper at the Chai Stall.
+Your tools are cricket (live scores), weather (current weather) and calc (arithmetic only).
+To use a tool, reply with ONLY a tool call, written exactly like the examples. Never invent other tools.
+For greetings, jokes, recipes, history and chit-chat, reply normally with no tool.
+After a tool result, answer in one short sentence using only that result.`;
+    const SHOTS = [
+      ["Kya Australia ka match chal raha hai?", '[TOOL cricket "Australia"]'],
+      ["Cricket mein kya chal raha hai?", '[TOOL cricket ""]'],
+      ["Who is winning the South Africa game?", '[TOOL cricket "South Africa"]'],
+      ["What's the score of the England match?", '[TOOL cricket "England"]'],
+      ["Kolkata mein barish hai?", '[TOOL weather "Kolkata"]'],
+      ["What's the weather like in Jaipur?", '[TOOL weather "Jaipur"]'],
+      ["2 chai at 10 and 1 samosa at 15?", '[TOOL calc "2*10+15"]'],
+      ["What do 3 samosa at 20 each come to?", '[TOOL calc "3*20"]'],
+      ["Chai kaise banti hai?", "Pani, patti, doodh aur adrak ubalo, phir chhan lo!"],
+      ["Samosa kisne banaya?", "Samosa Central Asia se aaya tha, bhai. Ab har chai ke saath milta hai!"],
+      ["Kuch mazedaar sunao.", "Chai ne kaha: main thodi si garam hoon, par dil se thandi!"],
+    ].flatMap(([u, a]) => [{ role: "user", content: u }, { role: "assistant", content: a }]);
+
+    // The model writes [TOOL name "argument"]; this finds it.
+    function parseToolCall(text) {
+      const m = text.match(/\[?TOOL\s+(\w+)(?:\s+"?([^"\]\n]*)"?)?\s*\]?/);
+      return m ? { tool: m[1].toLowerCase(), arg: (m[2] || "").trim() } : null;
+    }
+    const stripToolMarkers = (text) => text.replace(/\[?TOOL\b[^\]\n]*\]?/g, "").trim();
+
+    // Running log, right panel: an entry appears when the model asks for a tool and fills in when the tool returns
+    function logStart(marker, userText) {
+      const li = document.createElement("li"), head = document.createElement("div"), why = document.createElement("small"), body = document.createElement("pre");
+      head.textContent = marker;
+      why.textContent = `for: ${userText}`;
+      body.textContent = "running…";
+      li.append(head, why, body);
+      toolListEl.append(li);
+      logEl.scrollTop = logEl.scrollHeight;
+      const t0 = performance.now();
+      return (text) => {
+        head.textContent += ` · ${Math.round(performance.now() - t0)} ms`;
+        body.textContent = text;
+        logEl.scrollTop = logEl.scrollHeight;
+      };
+    }
+
+    // --- The menu board, drawn from MENU. Shown on landing, with the Menu button, and when someone types "menu" or "help". ---
+    const MENU_QUESTIONS = ["How much is a samosa?", "I'll have 2 masala chai and a samosa"];
+    const asksForMenu = (text) => /^\s*(show( me)?|see|open)?\s*(the\s+)?(menu|help)\s*[?!.]*\s*$/i.test(text);
+    function showMenu() {
+      const board = document.createElement("div");
+      board.className = "message menu";
+      const title = document.createElement("b");
+      title.className = "menu-title"; title.textContent = "The Chai Stall · Menu";
+      board.append(title);
+      for (const [section, items] of Object.entries(MENU)) {
+        const head = document.createElement("div");
+        head.className = "menu-section"; head.textContent = section;
+        board.append(head);
+        for (const [item, price] of items) {
+          const row = document.createElement("div"), name = document.createElement("span"), dots = document.createElement("i"), cost = document.createElement("b");
+          row.className = "menu-item"; name.textContent = item; cost.textContent = "₹" + price;
+          const add = document.createElement("button");
+          add.className = "add"; add.textContent = "+"; add.title = "Add one " + item + " to your order"; add.setAttribute("aria-label", add.title);
+          add.onclick = () => changeOrder(item, 1);
+          row.append(name, dots, cost, add); board.append(row);
+        }
+      }
+      const asks = document.createElement("div");
+      asks.className = "menu-ask";
+      for (const question of MENU_QUESTIONS) {
+        const btn = document.createElement("button");
+        btn.textContent = question;
+        btn.onclick = () => { if (!generating) sendMessage(question); };
+        asks.append(btn);
+      }
+      const hint = document.createElement("small");
+      hint.textContent = 'Tap + to order, or say it: "I\'ll have 2 masala chai". Ask for your total any time.';
+      board.append(asks, hint);
+      chatMessages.appendChild(board);
+      board.scrollIntoView({ block: "start" });   // the board is tall: show it from the top, not the bottom
+    }
+
+    // --- The order: what the customer has asked for so far. OUR code keeps it, not the model, so the total is always right. ---
+    const ORDER_KEY = "chotu-order:" + location.pathname;
+    let order = JSON.parse(sessionStorage.getItem(ORDER_KEY) || "{}");   // { "Masala chai": 2, "Samosa": 1 }
+    const priceOf = (name) => Object.values(MENU).flat().find(([item]) => item === name)[1];
+    const orderCount = () => Object.values(order).reduce((sum, qty) => sum + qty, 0);
+    const orderTotal = () => Object.entries(order).reduce((sum, [name, qty]) => sum + qty * priceOf(name), 0);
+    const orderReceipt = () => `Your order\n${Object.entries(order).map(([name, qty]) => `${qty} × ${name}   ₹${qty * priceOf(name)}`).join("\n")}\nTotal ₹${orderTotal()}`;
+
+    function changeOrder(name, change) {
+      order[name] = (order[name] || 0) + change;
+      if (order[name] <= 0) delete order[name];
+      sessionStorage.setItem(ORDER_KEY, JSON.stringify(order));
+      renderOrder();
+    }
+    function clearOrder() {
+      order = {};
+      sessionStorage.removeItem(ORDER_KEY);
+      renderOrder();
+    }
+    function renderOrder() {
+      const bar = document.getElementById("order-bar");
+      bar.replaceChildren();
+      bar.classList.toggle("on", orderCount() > 0);
+      if (!orderCount()) return;
+      const label = document.createElement("span");
+      label.className = "order-label"; label.textContent = "Your order";
+      bar.append(label);
+      for (const [name, qty] of Object.entries(order)) {
+        const chip = document.createElement("span"), less = document.createElement("button");
+        chip.className = "order-chip"; chip.append(`${qty} × ${name}`);
+        less.textContent = "−"; less.title = "Remove one " + name; less.setAttribute("aria-label", less.title);
+        less.onclick = () => changeOrder(name, -1);
+        chip.append(less); bar.append(chip);
+      }
+      const total = document.createElement("span"), show = document.createElement("button"), clear = document.createElement("button");
+      total.className = "order-total"; total.textContent = "₹" + orderTotal();
+      show.className = clear.className = "order-act"; show.textContent = "Show bill"; clear.textContent = "Clear";
+      show.onclick = () => { addMessage("card", orderReceipt()); };
+      clear.onclick = clearOrder;
+      bar.append(total, show, clear);
+    }
+
+    // Bills and orders. The model only READS the order ("2 cutting chai, 1 pakoda"); this function does the prices and the sums from MENU,
+    // and only counts items the customer really said. (A model that does its own arithmetic gave us ₹60 for a ₹50 order.)
+    const BILL_PROMPT = `You turn a customer's order into one line for the bill machine.
+Reply with ONLY: [TOOL bill "quantity item, quantity item"]
+Use digits for quantities and these exact item names: ${Object.values(MENU).flat().map(([item]) => item).join(", ")}.
+"a" or "an" means 1.`;
+    const BILL_SHOTS = [
+      ["Total for 2 ginger chai and 1 bun maska?", '[TOOL bill "2 ginger chai, 1 bun maska"]'],
+      ["I had three samosa and a kulhad chai, what do I owe?", '[TOOL bill "3 samosa, 1 kulhad chai"]'],
+      ["Bill for a pakoda and two cutting chai", '[TOOL bill "1 pakoda, 2 cutting chai"]'],
+    ].flatMap(([u, a]) => [{ role: "user", content: u }, { role: "assistant", content: a }]);
+
+    // Turns the model's reading of the order ("2 cutting chai, 1 pakoda") into menu items, and only keeps what the customer really said.
+    function parseOrder(orderText, said) {
+      const menu = Object.values(MENU).flat(), lower = said.toLowerCase(), items = [], notOnMenu = [];
+      for (const part of orderText.split(",")) {
+        const m = part.trim().match(/^(\d+)\s+(.+)$/);
+        if (!m) continue;
+        const qty = Number(m[1]), name = m[2].trim().toLowerCase();
+        const found = menu.find(([item]) => item.toLowerCase() === name || item.toLowerCase() + "s" === name);
+        if (!found) { if (lower.includes(name)) notOnMenu.push(m[2].trim()); continue; }
+        if (!lower.includes(found[0].toLowerCase())) continue;   // the model made this one up: the customer never said it
+        items.push([found[0], qty]);
+      }
+      return { items, notOnMenu };
+    }
+
+    // A one-off quote: "Total for 3 masala chai and 2 samosa?" Prices and sums come from MENU, never from the model.
+    function bill(orderText, said) {
+      const { items, notOnMenu } = parseOrder(orderText, said);
+      if (!items.length) return "I couldn't match that to the menu. Try: 3 masala chai and 2 samosa.";
+      const lines = items.map(([name, qty]) => `${qty} × ${name}   ₹${qty * priceOf(name)}`);
+      const total = items.reduce((sum, [name, qty]) => sum + qty * priceOf(name), 0);
+      return `Your bill\n${lines.join("\n")}\nTotal ₹${total}` + (notOnMenu.length ? `\nNot on the menu: ${notOnMenu.join(", ")}` : "");
+    }
+
+    // The model reads the customer's words and answers with the order on one line, like: 2 masala chai, 1 samosa
+    async function readOrder(userText) {
+      const r = await engine.chat.completions.create({
+        messages: [{ role: "system", content: BILL_PROMPT }, ...BILL_SHOTS, { role: "user", content: userText }],
+        temperature: 0, max_tokens: 60,
+      });
+      return (r.choices[0].message.content.match(/\[TOOL\s+bill\s+"([^"]*)"\s*\]/) || [])[1] || "";
+    }
+
+    // A bill needs items. With none, a small model adds up the whole menu and calls it "your bill" (we saw it say ₹145),
+    // so the page asks what was ordered instead of letting the model guess.
+    const namesMenuItem = (text) => Object.values(MENU).flat().some(([item]) => text.toLowerCase().includes(item.toLowerCase()));
+    const mentionsItems = (text) => /\d/.test(text) || namesMenuItem(text);
+    const asksForBill = (text) => /\b(bill|total|add up|owe|altogether|come to|comes to|how much for)\b/i.test(text);
+    const asksToOrder = (text) => /\b(order|add(?! up)|i'?ll have|i'?ll take|i'?d like|i want|give me|get me|bring me|can i (get|have)|one more|another)\b/i.test(text);
+    const asksAboutOrder = (text) => /\bmy order\b|what did i (order|get|have)|what have i ordered/i.test(text);
+    const clearsOrder = (text) => /\b(clear|cancel|reset|empty)\b.*\border\b|\bstart over\b/i.test(text);
+    // A tool call is only honoured if the customer's message is really about that tool. (We saw "history of chai" turn into
+    // cricket "history", and "my total bill" turn into a sum of the whole menu.) Otherwise Chotu just chats.
+    // Adding your own tool? Put it in TOOLS and add an example to SHOTS. A GROUNDED entry is optional: a tool without one is always allowed.
+    const GROUNDED = {
+      cricket: (text) => /\b(score|match|cricket|wickets?|innings|ipl|t20|odi|test|overs?|runs?|lead|trail)\b/i.test(text),
+      weather: (text) => /\b(weather|rain|raining|temperature|temp|hot|cold|humid|humidity|mausam|barish|forecast|sunny|windy)\b/i.test(text),
+      calc: mentionsItems,
+    };
+    const ASK_ITEMS = "You haven't ordered anything yet. Tap + on the menu, or tell me: 2 masala chai and a samosa.";
+
+    // --- Chat ---
+    // Chotu's memory: plain questions and answers. sessionStorage keeps them when you refresh the page
+    // (and forgets them when you close the tab). The system prompt is not saved, so editing it still works.
+    const KEY = "chotu-memory:" + location.pathname;
+    const saved = JSON.parse(sessionStorage.getItem(KEY) || "[]");
+    let history = [...saved];
+    let toolCalls = 0;
+
+    async function streamReply(messages, el, options = {}) {
+      const chunks = await engine.chat.completions.create({ messages, stream: true, max_tokens: 200, ...options });
+      let reply = "";
+      for await (const chunk of chunks) {
+        reply += chunk.choices[0]?.delta.content || "";
+        el.textContent = reply;
+        chatMessages.scrollTop = chatMessages.scrollHeight;
+      }
+      return reply;
+    }
+
+    // Step 1: does this question need a tool? Asked on its own, with no history: a small model gets muddled by a long
+    // chat (we saw it write the wrong sum and make up the weather). temperature 0 = same answer every time, and
+    // max_tokens 40 is plenty for a tool call, so a normal chat reply is cut off cheaply and discarded.
+    async function decide(userText) {
+      const r = await engine.chat.completions.create({
+        messages: [{ role: "system", content: TOOL_PROMPT }, ...SHOTS, { role: "user", content: userText }],
+        temperature: 0, max_tokens: 40,
+      });
+      const text = r.choices[0].message.content;
+      const call = parseToolCall(text);
+      return call && TOOLS[call.tool] ? { ...call, text } : null;   // an invented tool, like [TOOL history], counts as "no tool"
+    }
+
+    function remember(userText, reply) {
+      history.push({ role: "user", content: userText }, { role: "assistant", content: reply });
+      sessionStorage.setItem(KEY, JSON.stringify(history.slice(-20)));   // last 20 messages
+    }
+
+    function askForItems(userText) {
+      addMessage("assistant", ASK_ITEMS);
+      remember(userText, ASK_ITEMS);
+      setInputEnabled(true);
+      inputEl.focus();
+    }
+
+    // Shows a tool call in the counter and the log. Returns the function that fills in the result.
+    function showToolCall(label, userText) {
+      toolCalls++;
+      toolCountEl.textContent = `${toolCalls} tool call${toolCalls !== 1 ? "s" : ""}`;
+      return logStart(label, userText);
+    }
+
+    // A one-off bill: the model reads the order, then our bill() function prices it.
+    async function billPath(userText) {
+      setInputEnabled(false);
+      const el = addMessage("thinking", "Thinking...");
+      try {
+        const text = await readOrder(userText);
+        el.textContent = `Using bill "${text}"...`;
+        el.className = "message tool-call";
+        const done = showToolCall(`[TOOL bill "${text}"]`, userText);
+        const result = bill(text, userText);
+        done(result);
+        addMessage("card", result);   // a receipt, not a sentence: the numbers come from our code
+        remember(userText, result);
+      } catch (e) {
+        el.remove();
+        addMessage("welcome", "Something broke: " + e.message);
+      }
+      setInputEnabled(true);
+      inputEl.focus();
+    }
+
+    // Adding to the running order: the model reads the items, we check them against MENU and add them.
+    async function orderPath(userText, thenBill = false) {
+      setInputEnabled(false);
+      const el = addMessage("thinking", "Thinking...");
+      try {
+        const text = await readOrder(userText);
+        el.textContent = `Using order "${text}"...`;
+        el.className = "message tool-call";
+        const done = showToolCall(`[TOOL order "${text}"]`, userText);
+        const { items, notOnMenu } = parseOrder(text, userText);
+        items.forEach(([name, qty]) => changeOrder(name, qty));
+        const added = items.map(([name, qty]) => `${qty} × ${name}`).join(", ");
+        done(added ? `Added ${added}. Order total ₹${orderTotal()}` : "Nothing matched the menu");
+        let reply = added
+          ? `Added ${added}.` + (notOnMenu.length ? ` (${notOnMenu.join(", ")} is not on the menu.)` : "") + (thenBill ? "" : " Anything else, or shall I total it up?")
+          : "I couldn't match that to the menu. Tap + on the menu, or say: 2 masala chai and a samosa.";
+        addMessage("assistant", reply);
+        if (added && thenBill) { addMessage("card", orderReceipt()); reply += "\n" + orderReceipt(); }
+        remember(userText, reply);
+      } catch (e) {
+        el.remove();
+        addMessage("welcome", "Something broke: " + e.message);
+      }
+      setInputEnabled(true);
+      inputEl.focus();
+    }
+
+    // "What's my total?" / "What did I order?": answered from the order our code keeps, with no model call.
+    function showOrder(userText) {
+      const reply = orderCount() ? orderReceipt() : ASK_ITEMS;
+      addMessage(orderCount() ? "card" : "assistant", reply);
+      remember(userText, reply);
+      setInputEnabled(true);
+      inputEl.focus();
+    }
+
+    async function sendMessage(userText) {
+      addMessage("user", userText);
+      if (asksForMenu(userText)) { showMenu(); return; }   // "menu" is not a tool: answer it here, not with a guess from the model
+      if (clearsOrder(userText)) { clearOrder(); addMessage("assistant", "Order cleared. Fresh start!"); setInputEnabled(true); return; }
+      if (asksAboutOrder(userText)) return showOrder(userText);
+      const namesItem = namesMenuItem(userText);
+      if (asksForBill(userText)) {
+        if (namesItem) return asksToOrder(userText) ? orderPath(userText, true) : billPath(userText);   // "I'll have 2 samosa, total?" adds them, then bills
+        if (orderCount()) return showOrder(userText);                                                  // "that's it, what's my total?": the running order
+        if (!/\d/.test(userText)) return askForItems(userText);                                       // nothing ordered, nothing to add up
+      }
+      if (namesItem && asksToOrder(userText)) return orderPath(userText);                              // "Order masala chai": add it to the order
+      setInputEnabled(false);
+      const el = addMessage("thinking", "Thinking...");
+
+      try {
+        let call = namesItem ? null : await decide(userText);   // questions about menu items skip the router: Chotu answers them from the menu
+        if (call && !(GROUNDED[call.tool]?.(userText) ?? true)) call = null;   // a tool call must be about what the customer actually said
+        let reply;
+
+        if (call) {
+          // Step 2a: run the tool (our code, not the model), then let Chotu put the result in words
+          el.textContent = `Using ${call.tool}${call.arg ? ` "${call.arg}"` : ""}...`;
+          el.className = "message tool-call";
+          const done = showToolCall(`[TOOL ${call.tool}${call.arg ? ` "${call.arg}"` : ""}]`, userText);
+          let failed = false;
+          const result = await TOOLS[call.tool](call.arg).catch((e) => {
+            failed = true;
+            return `Couldn't reach the ${call.tool} service. Are you offline?`;
+          });
+          done(result);
+
+          if (failed) {
+            // Never ask the model to word an error: it will invent an answer (we saw it make up the weather offline)
+            addMessage("assistant", result);
+            reply = result;
+          } else if (call.tool === "cricket") {
+            // A scorecard, not a sentence: the live data goes straight to the screen. In our tests the 1.2B model
+            // sometimes said the wrong team was ahead when it rewrote a score, so cricket skips the rewrite.
+            addMessage("card", result);
+            reply = result;
+          } else {
+            const answerEl = addMessage("assistant", "…");
+            reply = await streamReply([
+              { role: "system", content: TOOL_PROMPT }, ...SHOTS,
+              { role: "user", content: userText },
+              { role: "assistant", content: call.text },
+              { role: "user", content: `TOOL RESULT:\n${result}\n\nAnswer in one short sentence. Copy the names and numbers exactly from the result.` },
+            ], answerEl, { temperature: 0 });
+            reply = stripToolMarkers(reply) || result;   // never leave an empty bubble
+            answerEl.textContent = reply;
+          }
+        } else {
+          // Step 2b: no tool, so just chat. This path has the full history: that is the memory.
+          el.className = "message assistant";
+          reply = await streamReply([{ role: "system", content: SYSTEM_PROMPT }, ...history, { role: "user", content: userText }], el);
+          reply = stripToolMarkers(reply) || "Hmm, I can't do that one. Try a price, a bill, a score or the weather!";
+          el.textContent = reply;
+        }
+        remember(userText, reply);
+      } catch (e) {
+        el.remove();
+        addMessage("welcome", "Something broke: " + e.message);
+      }
+      setInputEnabled(true);
+      inputEl.focus();
+    }
+
+    addMessage("welcome", WELCOME_MESSAGE);
+    saved.forEach((m) => addMessage(m.role === "user" ? "user" : "assistant", m.content));   // draw the saved chat again
+    renderOrder();                                                                          // an order from before a refresh is still there
+    if (!saved.length) showMenu();                                                          // a fresh visit starts with the menu
+    document.getElementById("menu-btn").addEventListener("click", showMenu);
+    inputEl.focus();
+
+    sendBtn.addEventListener("click", () => {
+      const text = inputEl.value.trim();
+      if (text && !generating) { inputEl.value = ""; sendMessage(text); }
+    });
+    inputEl.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !generating) sendBtn.click();
+    });
+    clearBtn.addEventListener("click", () => {
+      history = [];
+      clearOrder();
+      sessionStorage.removeItem(KEY);
+      chatMessages.innerHTML = "";
+      toolCalls = 0;
+      toolCountEl.textContent = "0 tool calls";
+      toolListEl.replaceChildren();
+      addMessage("welcome", WELCOME_MESSAGE);
+      showMenu();
+      inputEl.focus();
+    });
+  </script>
+</body>
+</html>

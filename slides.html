@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chotu's Chai Stall: build an AI that works when the Wi-Fi doesn't</title>
+<link rel="stylesheet" href="vendor/reveal.min.css">
+<link rel="stylesheet" href="vendor/white.min.css">
+<link href="vendor/fonts.css" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f6efe3; --ink: #1f1b16; --muted: #6b6258;
+    --brand: #8a4a1f; --saffron: #f4a30a; --chilli: #c8372d; --warn: #8a5300;
+    --line: #e0d3bf; --code-bg: #efe4d0;
+  }
+  .reveal-viewport { background: var(--bg); }
+  .reveal { font-family: 'Inter', -apple-system, sans-serif; color: var(--ink); }
+  .reveal h1, .reveal h2, .reveal h3 { font-family: 'Inter', sans-serif; color: var(--ink); text-transform: none; letter-spacing: -0.02em; font-weight: 800; }
+  .reveal h1 { font-size: 2.3em; line-height: 1.1; }
+  .reveal h2 { font-size: 1.5em; margin-bottom: 0.5em; }
+  .reveal h3 { font-size: 1.05em; font-weight: 600; color: var(--muted); }
+  .reveal p, .reveal li { font-size: 0.78em; line-height: 1.5; }
+  .reveal section { text-align: left; }
+  .reveal .center { text-align: center; }
+  .reveal code { font-family: 'JetBrains Mono', monospace; font-variant-ligatures: none; }
+  .reveal p code, .reveal li code, .reveal span code { background: var(--code-bg); padding: 0.1em 0.35em; border-radius: 4px; font-size: 0.9em; }
+  .brandc { color: var(--brand); } .chilli { color: var(--chilli); } .warn { color: var(--warn); } .muted { color: var(--muted); }
+  .reveal .small { font-size: 0.6em; color: var(--muted); }
+  .reveal .q { font-size: 0.6em; font-weight: 600; color: var(--muted); letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 0.2em; }
+  .reveal .big { font-size: 1.5em; font-weight: 800; line-height: 1.15; letter-spacing: -0.02em; }
+  .reveal .slide-number { background: transparent; color: var(--muted); font-size: 13px; }
+  .reveal .progress { color: var(--brand); } .reveal .controls { color: var(--brand); }
+  .reveal.has-dark-background .slide-number { color: #ffe08a; } .reveal.has-dark-background .progress { color: #ffe08a; }
+
+  /* chapter cards: a big stamp, the chapter name, one line */
+  .reveal .chapter { text-align: center; }
+  .reveal .chapter h1 { color: #fff; font-size: 2.6em; } .reveal .chapter .q { color: #ffe08a; font-size: 0.8em; margin-bottom: 0.4em; }
+  .reveal .chapter p { color: #f6efe3; font-size: 1em; }
+  .chapter .stamp { font-size: 4.2em; line-height: 1.1; margin-bottom: .1em; }
+  .chapter .clock { position: absolute; right: 8px; top: 4px; font: 600 14px 'JetBrains Mono', monospace; color: #ffe08a; }
+
+  /* story art: optional images in assets/story/. A missing file removes its own slot. */
+  .reveal img.art { border: 0; box-shadow: none; background: none; margin: 0; mix-blend-mode: multiply; filter: brightness(1.05); }
+  .reveal img.hero { display: block; margin: 0.2em auto 0; max-height: 340px; max-width: 100%; }
+  .reveal img.key { position: absolute; right: 0; top: 0; height: 300px; }
+  .reveal img.side { flex: none; width: 260px; align-self: center; }
+  :has(> img.art) { background: var(--bg); }
+
+  /* code: dark block, one highlighted line (.hl) instead of syntax colours */
+  .reveal pre.term { background: #1f1b16; color: #ece6da; font-family: 'JetBrains Mono', monospace; font-variant-ligatures: none; font-size: 0.5em; border-radius: 8px; padding: 0.8em 1.1em; line-height: 1.5; white-space: pre; box-shadow: none; width: 100%; box-sizing: border-box; overflow: hidden; }
+  .term .c { color: #9a8f7c; } .term .y { color: #ffd479; } .term .r { color: #ff9a8a; }
+  .hl { background: #5a4412; border-radius: 4px; padding: 0 0.3em; margin: 0 -0.3em; }
+  .split { display: flex; gap: 1.2em; align-items: flex-start; } .split > * { flex: 1; min-width: 0; }
+
+  /* chapter plate: the chapter's Chotu on a cream disc, so the white of the picture never shows on the brown card */
+  .plate { width: 250px; height: 250px; margin: 0 auto .1em; border-radius: 50%; background: var(--bg); display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  .plate img.art { width: 100%; height: 100%; object-fit: contain; }
+  .emoji { font-style: normal; } .plate .emoji { font-size: 120px; line-height: 1; }
+  .card .ic, .five .ic, .node .ic { min-height: 1em; }
+  .card .ic:has(> img.art), .five .ic:has(> img.art), .node .ic:has(> img.art) { background: inherit; }  /* keep the card colour behind the picture */
+  .card .ic img.art, .five .ic img.art, .node .ic img.art { display: block; height: 130px; width: auto; max-width: 100%; margin: 0 auto; }
+  .five .ic img.art { height: 120px; } .node .ic img.art { height: 110px; }
+  .ic .emoji { font-size: 64px; line-height: 1.1; }
+  .reveal .corner { position: absolute; right: 0; bottom: 24px; } .reveal .corner img.art { display: block; height: 100%; }
+  #grow img { height: 22px; width: 22px; object-fit: contain; vertical-align: -6px; margin-right: 4px; mix-blend-mode: multiply; }
+  #grow .emoji { margin-right: 4px; }
+  /* speaker slide */
+  .about { display: grid; grid-template-columns: 250px 1fr 200px; gap: 1.4em; align-items: center; margin-top: .6em; }
+  .reveal img.me { width: 240px; height: 240px; border-radius: 50%; object-fit: cover; border: 5px solid var(--saffron); box-shadow: none; margin: 0; }
+  .reveal img.qr { width: 180px; height: 180px; margin: 0 auto; display: block; border: 0; box-shadow: none; }
+  .about { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+  .reveal .about h2 { font-size: 2.1em; letter-spacing: -.005em; line-height: 1.05; margin: 0 0 .08em; }
+  .about .role { font-size: .9em; font-weight: 600; color: #4a4238; margin: 0 0 .15em; }
+  .about .link { font: 600 .66em 'JetBrains Mono', monospace; letter-spacing: 0; margin: 0 0 .7em; }
+  .about .link a { color: var(--brand); text-decoration: none; border-bottom: 2px solid var(--saffron); }
+  .about ul { margin: .2em 0 0 1em; padding: 0; } .about li { font-size: .7em; font-weight: 500; margin: .2em 0; line-height: 1.4; color: var(--ink); }
+  .about .scan { text-align: center; font-size: .5em; color: var(--muted); margin: .4em 0 0; }
+  .ask { display: inline-block; font-size: 0.5em; font-weight: 700; background: #fff3d6; color: var(--warn); border: 2px solid #f0d9a3; border-radius: 999px; padding: 0.15em 0.9em; margin-bottom: 0.5em; }
+  .pill { display: inline-block; font-size: 0.55em; font-weight: 600; border: 2px solid var(--line); background: #fff; border-radius: 999px; padding: 0.2em 0.9em; margin: 0.15em; font-family: 'Inter', sans-serif; }
+  .pill.hot { border-color: var(--saffron); background: #fff3d6; }
+
+  .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1em; margin-top: 0.8em; }
+  .card { border: 2px solid var(--line); border-radius: 12px; background: #fff; padding: 0.5em 0.7em; text-align: center; }
+  .card .ic { font-size: 2em; } .card b { display: block; font-size: 0.7em; } .card span.s { display: block; font-size: 0.5em; color: var(--muted); margin-top: 0.2em; }
+
+  /* the stamp card on slide 5 */
+  .five { display: grid; grid-template-columns: repeat(5, 1fr); gap: .5em; margin-top: 1em; text-align: center; }
+  .five > div { border: 3px dashed #cdbda3; border-radius: 12px; background: #fff; padding: .5em .2em; }
+  .five .ic { font-size: 2.4em; line-height: 1.2; } .five b { display: block; font-size: .62em; } .five span.s { display: block; font-size: .45em; color: var(--muted); }
+
+  /* loop diagram */
+  .chain { display: flex; align-items: stretch; justify-content: space-between; gap: .4em; margin-top: 1em; }
+  .node { flex: 1; text-align: center; border: 2px solid var(--line); border-radius: 12px; background: #fff; padding: .5em .4em; }
+  .node .ic { font-size: 2.2em; line-height: 1.2; } .node b { display: block; font-size: .66em; } .node .s { display: block; font-size: .48em; color: var(--muted); margin-top: .2em; }
+  .node.me { border-color: var(--saffron); background: #fff3d6; }
+  .arrow { align-self: center; font-size: 1.6em; color: var(--muted); }
+
+  .ba { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2em; margin-top: 0.4em; }
+  .ba .side { border-radius: 14px; padding: 0.6em 1em; } .ba .before { background: #fdeeec; border: 2px solid #f0c8c3; } .ba .after { background: #fff6dc; border: 2px solid #f0d9a3; }
+  .ba h3 { margin: 0 0 0.4em; font-size: 0.9em; } .ba .before h3 { color: var(--chilli); } .ba .after h3 { color: var(--brand); }
+  .bubble { font-size: .62em; background: #fff; border: 2px solid var(--line); border-radius: 14px 14px 14px 0; padding: .4em .7em; margin: .3em 0; } .bubble.me { background: var(--brand); color: #fff; border-color: var(--brand); border-radius: 14px 14px 0 14px; text-align: right; }
+  .bubble.card2 { border-left: 6px solid var(--saffron); border-radius: 8px; white-space: pre-line; font-family: 'JetBrains Mono', monospace; font-size: .5em; }
+
+  /* small repo address bottom left; stamp strip bottom right of centre */
+  #repo { position: fixed; left: 20px; bottom: 12px; z-index: 30; font: 600 13px 'JetBrains Mono', monospace; color: var(--muted); } #repo.dark { color: #ffe08a; }
+  #grow { position: fixed; left: 55%; transform: translateX(-50%); bottom: 10px; z-index: 30; white-space: nowrap; font: 600 12px 'JetBrains Mono', monospace; display: none; }
+  #grow span { display: inline-block; white-space: nowrap; padding: 2px 10px; margin: 0 3px; border-radius: 6px; border: 2px dashed #cdbda3; color: #9a8d78; background: var(--bg); }
+  #grow span.on { border: 2px solid var(--brand); background: var(--saffron); color: var(--ink); }
+  #grow span.new { animation: stamp .7s; }
+  @keyframes stamp { 0% { transform: scale(2.4) rotate(-12deg); opacity: 0; } 60% { transform: scale(.9); opacity: 1; } 100% { transform: scale(1); } }
+  @media (prefers-reduced-motion: reduce) { #grow span.new { animation: none; } }
+  .tick { list-style: none; padding: 0; } .tick li { margin: .25em 0; } .tick li::before { content: '✅ '; }
+</style>
+<script>
+  // images are optional: a picture that fails to load turns into its emoji (data-e), or just disappears
+  document.addEventListener('error', e => {
+    const t = e.target; if (t.tagName !== 'IMG' || !t.dataset.e) return;
+    t.replaceWith(Object.assign(document.createElement('span'), { className: 'emoji', textContent: t.dataset.e }));
+  }, true);
+</script>
+</head>
+<body>
+
+<div id="repo">github.com/nkthakur48/chotu-chai-stall</div>
+<div id="grow"><span><img src="assets/story/stamp-brain.png" data-e="🧠" alt="">brain</span><span><img src="assets/story/stamp-masala.png" data-e="🌶️" alt="">masala</span><span><img src="assets/story/stamp-memory.png" data-e="📒" alt="">memory</span><span><img src="assets/story/stamp-hands.png" data-e="🛠️" alt="">hands</span><span><img src="assets/story/stamp-parcel.png" data-e="📦" alt="">parcel</span></div>
+<div class="reveal">
+<div class="slides">
+
+<!-- 1. TITLE -->
+<section>
+  <img class="art key" style="height:330px" src="assets/story/title.png" alt="Chotu, a glass of chai, in front of a stall with a crossed-out Wi-Fi symbol" onerror="this.onerror=null;this.src='assets/story/character.png';this.onerror=function(){this.remove()}">
+  <h1>Chotu's Chai Stall</h1>
+  <h3>Build an AI that works<br>when the Wi-Fi doesn't</h3>
+  <p class="small" style="margin-top:1.6em">Nishant Kumar Thakur · codebasics webinar · 60 minutes, you build it live</p>
+</section>
+
+<!-- 2. ABOUT ME -->
+<section>
+  <p class="q">who is talking</p>
+  <div class="about">
+    <img class="me" src="assets/speaker.png" alt="Nishant Kumar Thakur" onerror="this.remove()">
+    <div>
+      <h2>Hi, I’m Nishant</h2>
+      <p class="role">Senior Computer Scientist · Adobe</p>
+      <p class="link"><a href="https://www.linkedin.com/in/nishantkthakur" target="_blank" rel="noopener">linkedin.com/in/nishantkthakur</a></p>
+      <ul>
+        <li class="fragment">15 years in the industry, now focused on browser-native ML and agentic AI</li>
+        <li class="fragment">WebGPU · WebLLM · ONNX Runtime Web · MCP</li>
+        <li class="fragment">MS Data Science · Patent</li>
+        <li class="fragment">Speaker, workshop facilitator, hackathon judge</li>
+        <li class="fragment"><b>Ask anything in the chat as we go</b></li>
+      </ul>
+    </div>
+    <div>
+      <img class="qr" src="assets/qr-nishant.png" alt="LinkedIn QR code for Nishant Kumar Thakur" onerror="this.remove()">
+      <p class="scan">Scan to connect on LinkedIn</p>
+    </div>
+  </div>
+</section>
+
+<!-- 3. THE RUSH -->
+<section>
+  <span class="ask">✋ hands up if this has happened to you</span>
+  <h2>6 pm. The rush hour at the Chai Stall.</h2>
+  <img class="art hero" style="max-height:300px" src="assets/story/cold-open.png" alt="A queue at a chai stall counter, a crossed-out cloud above a laptop" onerror="this.remove()">
+  <p class="fragment">The stall's order bot lives in the cloud. The Wi-Fi tower drops. The bot stops mid-order. The queue leaves.</p>
+  <p class="fragment"><b>Who has lost an app, a call or an order to bad internet?</b> Type 👍 in the chat.</p>
+</section>
+
+<!-- 4. THE TOWER DIES: LIVE DEMO -->
+<section>
+  <p class="q">now watch</p>
+  <h2>We turn the Wi-Fi off. Chotu keeps answering.</h2>
+  <div class="split">
+    <div>
+      <p class="fragment"><b>LIVE.</b> One tab, already loaded. Wi-Fi off, on camera.</p>
+      <p class="fragment">Ask it for a chai recipe. It answers.</p>
+      <p class="fragment"><b class="brandc">No server. No API key. Nothing left this laptop.</b></p>
+    </div>
+    <img class="art side" style="width:340px" src="assets/story/tower.png" alt="A crooked signal tower hit by lightning" onerror="this.remove()">
+  </div>
+</section>
+
+<!-- 5. THE METER -->
+<section>
+  <span class="ask">✋ hands up when you spot yourself</span>
+  <h2>Every cloud AI has a meter running</h2>
+  <div class="split">
+    <div class="cards" style="flex:1">
+      <div class="card fragment"><div class="ic"><img class="art" src="assets/story/key.png" data-e="🔑" alt="a key"></div><b>The key</b><span class="s">pasted an API key into your code</span></div>
+      <div class="card fragment"><div class="ic"><img class="art" src="assets/story/bill.png" data-e="🧾" alt="a long bill"></div><b>The bill</b><span class="s">hit a rate limit or a credit card form</span></div>
+      <div class="card fragment"><div class="ic"><img class="art" src="assets/story/cloud.png" data-e="☁️" alt="a cloud"></div><b>The cloud</b><span class="s">wondered where your prompt went</span></div>
+    </div>
+    <img class="art side" style="width:270px;flex:none" src="assets/story/meter.png" alt="" onerror="this.remove()">
+  </div>
+  <p class="big fragment" style="margin-top:.8em">Chotu has <span class="brandc">none of the three.</span> $0.</p>
+</section>
+
+<!-- 6. THE STAMP CARD -->
+<section data-lvl="0">
+  <h2>Today you fill one stamp card</h2>
+  <p class="small" style="margin-top:-0.8em">Chotu is a glass of chai who learns five things. Each one earns a stamp, and the same card is on your own page.</p>
+  <div class="five">
+    <div class="fragment"><div class="ic"><img class="art" src="assets/story/stamp-brain.png" data-e="🧠" alt=""></div><b>Brain</b><span class="s">a model, in your tab</span></div>
+    <div class="fragment"><div class="ic"><img class="art" src="assets/story/stamp-masala.png" data-e="🌶️" alt=""></div><b>Masala</b><span class="s">a personality</span></div>
+    <div class="fragment"><div class="ic"><img class="art" src="assets/story/stamp-memory.png" data-e="📒" alt=""></div><b>Memory</b><span class="s">remembers you</span></div>
+    <div class="fragment"><div class="ic"><img class="art" src="assets/story/stamp-hands.png" data-e="🛠️" alt=""></div><b>Hands</b><span class="s">live cricket, weather, bills</span></div>
+    <div class="fragment"><div class="ic"><img class="art" src="assets/story/stamp-parcel.png" data-e="📦" alt=""></div><b>Parcel</b><span class="s">one file, online</span></div>
+  </div>
+  <p class="small fragment" style="margin-top:1.4em">At the end: <b>one HTML file</b> you can share, remix and show off.</p>
+</section>
+
+<!-- 7. SET UP THE STALL -->
+<section>
+  <span class="ask">⌨️ your turn, 4 minutes</span>
+  <h2>Open the stall: is your tab ready?</h2>
+  <div style="max-width:76%">
+  <ol>
+    <li class="fragment">Serve the folder (Live Server) and open <code>exercise/setup-check.html</code></li>
+    <li class="fragment">All green? Press <b>Warm the kettle</b>. <span class="muted">(~700 MB, the first time only)</span></li>
+    <li class="fragment">Wait for <b>"✅ Chotu loaded"</b>. Type 👍 in the chat when you see it.</li>
+  </ol>
+  <p class="small fragment">Red line? Stay on this tab and follow my screen. You can catch up from any file: <code>0-stall</code> to <code>5-hands</code>.</p>
+  <p class="small fragment"><b>Use the same address for every file.</b> The browser keeps the model per address.</p>
+  </div>
+  <div class="corner" style="height:200px"><img class="art" src="assets/story/kettle.png" alt="Chotu with a steel kettle" onerror="this.remove()"></div>
+</section>
+
+<!-- 8. CHAPTER: BRAIN -->
+<section class="chapter" data-background-color="#8a4a1f">
+  <div class="clock">0:10</div>
+  <div class="stamp"><div class="plate"><img class="art" src="assets/story/brain.png" data-e="🧠" alt="Chotu stretching awake"></div></div>
+  <p class="q">stamp 1</p>
+  <h1>Chotu gets a brain</h1>
+  <p>Load a model into the tab.</p>
+</section>
+
+<!-- 9. BRAIN: ONE IMPORT -->
+<section data-lvl="0">
+  <h2>One import. One function call.</h2>
+  <pre class="term"><span class="c">// 1-brain.html</span>
+<span class="hl">import { CreateMLCEngine } from "https://esm.run/@mlc-ai/web-llm@0.2.89";</span>
+
+const engine = await <span class="hl">CreateMLCEngine("LFM2.5-1.2B-Instruct-q4f16_1-MLC")</span>;</pre>
+  <p class="fragment">The model comes from Hugging Face the first time. Your browser keeps it, so <b class="brandc">next time it works offline</b>.</p>
+  <p class="small fragment">1.2 billion parameters, 4-bit, about 700 MB. Runs on your GPU through WebGPU.</p>
+</section>
+
+<!-- 10. BRAIN: SAY SOMETHING -->
+<section data-lvl="1">
+  <span class="ask">⌨️ your turn</span>
+  <h2>Now make him talk</h2>
+  <pre class="term"><span class="c">// 1-brain.html, inside ask(userText)</span>
+const chunks = await engine.chat.completions.create({
+  messages: [{ role: "user", content: userText }],
+  <span class="hl">stream: true,</span>                   <span class="c">// words arrive as they are made</span>
+});
+let reply = "";
+for await (const chunk of chunks) {
+  reply += chunk.choices[0]?.delta.content || "";
+  outputEl.textContent = reply;
+}</pre>
+  <p class="fragment">Ask him anything. Then ask for a <b>200-word story</b> and watch the words stream.</p>
+  <p class="fragment"><span class="pill hot">Give me a chai recipe</span><span class="pill">What is WebGPU?</span> <span class="small">Stamp 🧠 lands. Paste the funniest answer in the chat.</span></p>
+</section>
+
+<!-- 11. CHAPTER: MASALA -->
+<section class="chapter" data-background-color="#8a4a1f">
+  <div class="clock">0:20</div>
+  <div class="stamp"><div class="plate"><img class="art" src="assets/story/masala.png" data-e="🌶️" alt="Chotu in a turban with a chilli tin"></div></div>
+  <p class="q">stamp 2</p>
+  <h1>Chotu gets masala</h1>
+  <p>Same brain. A personality.</p>
+</section>
+
+<!-- 12. MASALA: SYSTEM PROMPT -->
+<section data-lvl="1">
+  <span class="ask">⌨️ your turn, then pair up</span>
+  <h2>Tell him who he is</h2>
+  <pre class="term"><span class="c">// 2-masala.html</span>
+const system = {
+  <span class="hl">role: "system",</span>
+  content: "Your name is Chotu. You are a cheerful helper at the Chai Stall. " +
+           "Answer in 1-2 short sentences. " +
+           "If the customer tells you their name, remember it."
+};
+messages: <span class="hl">[system,</span> { role: "user", content: userText }]   <span class="c">// personality goes first</span></pre>
+  <p class="fragment"><b>Change that sentence.</b> A pirate? A cricket commentator? A strict teacher?</p>
+  <p class="fragment"><b class="brandc">Pair game:</b> swap screens, ask 3 questions, guess your partner's persona.</p>
+</section>
+
+<!-- 13. MASALA: A SECOND NAME -->
+<section data-lvl="2">
+  <p class="q">a small lesson</p>
+  <h2>A second name confuses a small model</h2>
+  <div class="ba">
+    <div class="side before"><h3>Prompt named two people</h3><p style="margin:0">Chotu <b>and</b> the stall's owner. Asked "who are you?" he said <b>Chiuto</b>, <b>Chatu</b>, or the owner's name. Right <b>1 time in 6</b>.</p></div>
+    <div class="side after"><h3>Prompt names only Chotu</h3><p style="margin:0">Same model, same question. Right <b>10 out of 10</b>.</p></div>
+  </div>
+  <p class="small fragment" style="margin-top:1em">We measured this while building the workshop. When a persona goes off the rails, look for a second name competing in your prompt.</p>
+</section>
+
+<!-- 14. CHAPTER: MEMORY -->
+<section class="chapter" data-background-color="#8a4a1f">
+  <div class="clock">0:28</div>
+  <div class="stamp"><div class="plate"><img class="art" src="assets/story/memory.png" data-e="📒" alt="Chotu hugging a ledger book"></div></div>
+  <p class="q">stamp 3</p>
+  <h1>He forgets the regulars</h1>
+  <p>"Same as yesterday?" "Who are you?"</p>
+</section>
+
+<!-- 15. MEMORY: TEST -->
+<section data-lvl="2">
+  <span class="ask">⌨️ test it first</span>
+  <h2>Introduce yourself. Then test him.</h2>
+  <div class="ba">
+    <div class="side before"><h3>Without memory</h3>
+      <div class="bubble me">My name is Rahul.</div><div class="bubble">Nice to meet you!</div>
+      <div class="bubble me">Do you remember my name?</div><div class="bubble">I don't know your name.</div></div>
+    <div class="side after"><h3>With memory</h3>
+      <div class="bubble me">My name is Rahul.</div><div class="bubble">Nice to meet you, Rahul!</div>
+      <div class="bubble me">Do you remember my name?</div><div class="bubble">Your name is Rahul!</div></div>
+  </div>
+  <p class="fragment small" style="margin-top:.8em">Try it in <code>2-masala.html</code>: he forgets. Why? <b>Every message is a fresh start.</b></p>
+</section>
+
+<!-- 16. MEMORY: ARRAY -->
+<section data-lvl="3">
+  <h2>Memory is just an array</h2>
+  <pre class="term"><span class="c">// 3-memory.html</span>
+const <span class="hl">chatHistory = [system];</span>
+async function ask(userText) {
+  <span class="hl">chatHistory.push({ role: "user", content: userText });</span>        <span class="c">// before sending</span>
+  const chunks = await engine.chat.completions.create({
+    <span class="hl">messages: chatHistory,</span>                                       <span class="c">// send ALL of it</span>
+    stream: true,
+  });  <span class="c">// ...stream the reply...</span>
+  <span class="hl">chatHistory.push({ role: "assistant", content: reply });</span>      <span class="c">// after receiving</span>
+}</pre>
+  <p class="fragment"><b>Nothing is stored in the model.</b> You resend the whole conversation every time. That's all "memory" is.</p>
+</section>
+
+<!-- 17. MEMORY: SURVIVES A REFRESH -->
+<section data-lvl="3">
+  <span class="ask">⌨️ your turn, 2 minutes</span>
+  <h2>Now refresh the page</h2>
+  <pre class="term"><span class="c">// 3-memory.html</span>
+const KEY = "chotu-memory:" + location.pathname;
+const saved = JSON.parse(<span class="hl">sessionStorage.getItem(KEY)</span> || "[]");
+const chatHistory = [system, ...saved];
+<span class="c">// ...and after every reply:</span>
+<span class="hl">sessionStorage.setItem(KEY, JSON.stringify(chatHistory.slice(1).slice(-20)));</span></pre>
+  <p class="fragment">Tell him your name. <b>Refresh the page.</b> Ask "Do you remember my name?" <b class="brandc">He still knows.</b></p>
+  <p class="small fragment">Close the tab and it's gone: <code>sessionStorage</code> lives as long as the tab. The system message isn't saved, so your persona edits still work.</p>
+</section>
+
+<!-- 18. THE COUNTER -->
+<section data-lvl="3">
+  <span class="ask">⌨️ your turn, 5 minutes</span>
+  <h2>Put up the menu board</h2>
+  <p>Same brain, new window. Open <code>4-counter.html</code>: the Chai Stall menu is on the board.</p>
+  <img class="art hero" style="max-height:170px" src="assets/story/counter.png" alt="Chotu behind a chai stall counter" onerror="this.remove()">
+  <p class="fragment">Ask for the price of a samosa. Then <b>change a price</b> in <code>MENU</code> at the top of the script, reload, and ask again.</p>
+  <p class="small fragment">He answers from the menu in his prompt. Take it out and he makes up prices.</p>
+</section>
+
+<!-- 19. CHAPTER: HANDS -->
+<section class="chapter" data-background-color="#8a4a1f">
+  <div class="clock">0:38</div>
+  <div class="stamp"><div class="plate"><img class="art" src="assets/story/hands.png" data-e="🛠️" alt="Chotu with four arms holding a bat, umbrella, calculator and kettle"></div></div>
+  <p class="q">stamp 4</p>
+  <h1>Chotu gets hands</h1>
+  <p>He can look things up. He cannot guess them.</p>
+</section>
+
+<!-- 20. HANDS: HE GUESSES -->
+<section data-lvl="3">
+  <span class="ask">✋ ask him together</span>
+  <h2>"What's the weather in Mumbai?"</h2>
+  <div style="max-width:78%">
+  <p>Ask the plain <code>4-counter.html</code> Chotu, the one with no tools.</p>
+  <p class="fragment">He answers, confidently: <i>"currently sunny with a light breeze."</i> <b class="chilli">Made up.</b></p>
+  <p class="fragment">Ask for the <b>India score</b>: <i>"I'll let you know right away."</i> <b class="chilli">He can't.</b></p>
+  <p class="fragment">His brain froze the day he was trained. <b>Live scores, today's weather, a bill: out of reach.</b></p>
+  <p class="big fragment" style="margin-top:.4em">So we give him <span class="brandc">hands</span>.</p>
+  </div>
+  <div class="corner" style="height:200px;bottom:50px"><img class="art" src="assets/story/guess.png" alt="Chotu shrugging with a question mark" onerror="this.remove()"></div>
+</section>
+
+<!-- 21. HANDS: THE LOOP -->
+<section data-lvl="3">
+  <h2>How hands work: a loop</h2>
+  <div class="chain">
+    <div class="node fragment"><div class="ic"><img class="art" src="assets/story/customer.png" data-e="🗣️" alt="a customer asking"></div><b>Customer asks</b><span class="s">"India ka score?"</span></div>
+    <div class="arrow fragment">→</div>
+    <div class="node me fragment"><div class="ic"><img class="art" src="assets/story/character.png" data-e="🧠" alt="Chotu"></div><b>Chotu decides</b><span class="s">writes <code>[TOOL cricket "India"]</code></span></div>
+    <div class="arrow fragment">→</div>
+    <div class="node fragment"><div class="ic"><img class="art" src="assets/story/fetch.png" data-e="🛠️" alt="a hand reaching out of a laptop"></div><b>Your code runs it</b><span class="s">fetch → live data</span></div>
+    <div class="arrow fragment">→</div>
+    <div class="node fragment"><div class="ic"><img class="art" src="assets/story/answer.png" data-e="💬" alt="an answer bubble"></div><b>The answer</b><span class="s">on screen</span></div>
+  </div>
+  <p class="fragment" style="margin-top:1em"><b>The model never touches the internet.</b> It only writes a line of text. <span class="brandc">Your code</span> reads that line and does the fetching.</p>
+</section>
+
+<!-- 22. HANDS: A TOOL IS A FUNCTION -->
+<section data-lvl="3">
+  <span class="ask">⌨️ your turn, read this one</span>
+  <h2>A tool is just a function</h2>
+  <pre class="term"><span class="c">// 5-hands.html: the whole calculator tool</span>
+async function calc(expr) {
+  <span class="hl">if (!/^[\d+\-*/().%\s]+$/.test(expr)) return `Cannot calculate "${expr}".`;</span>   <span class="c">// numbers only</span>
+  return `${expr} = ${Function(`"use strict";return (${expr})`)()}`;
+}
+<span class="c">// the model's side: "[TOOL calc "12*12"]"  →  your code  →  "12*12 = 144"</span></pre>
+  <p class="fragment"><code>cricket</code> and <code>weather</code> are the same shape: a function that returns text. Free APIs, <b>no key</b>.</p>
+  <p class="fragment small">Menu bills work the same way, with a twist: the model only <b>reads</b> the order and <code>bill()</code> does the sums. Open <code>5-hands.html</code>, tap <b>+</b> on the menu and watch the <b>tool log</b>.</p>
+</section>
+
+<!-- 23. HANDS: TRY IT -->
+<section data-lvl="4">
+  <span class="ask">⌨️ your turn</span>
+  <h2>Ask for something he can't know</h2>
+  <p><span class="pill hot">I'll have 2 masala chai and a samosa</span><span class="pill">What's my total?</span><span class="pill">India ka score kya hai?</span><span class="pill">Weather in Mumbai?</span></p>
+  <p class="fragment">Stamp 🛠️ lands the first time he uses a tool.</p>
+  <div class="ba fragment" style="margin-top:.6em">
+    <div class="side before"><h3>Chotu alone</h3><p style="margin:0">"Currently sunny with a light breeze." <span class="chilli">(guess)</span></p></div>
+    <div class="side after"><h3>Chotu + tool</h3><p style="margin:0">"Mumbai: 28.7°C, partly cloudy, humidity 65%." <b>(live)</b></p></div>
+  </div>
+</section>
+
+<!-- 24. BREAK CHOTU -->
+<section data-lvl="4">
+  <span class="ask">🎮 3 minutes</span>
+  <h2>Now break Chotu</h2>
+  <p>Try to trick him. Paste the best break in the chat.</p>
+  <ul>
+    <li class="fragment">Ask something no tool covers: <i>"Who won the 1983 World Cup?"</i></li>
+    <li class="fragment">Misspell the city. Ask in Hinglish. Ask two things at once.</li>
+    <li class="fragment">Ask for the weather of a place that doesn't exist.</li>
+  </ul>
+  <p class="small fragment">We'll vote for the best break. Breaking it is how you learn what it can't do.</p>
+</section>
+
+<!-- 25. LESSON: THE CARD -->
+<section data-lvl="4">
+  <p class="q">a lesson from building this</p>
+  <h2>Don't let a small model retell live numbers</h2>
+  <div class="ba">
+    <div class="side before"><h3>Tool said</h3><div class="bubble card2">New Zealand lead by 243 runs
+with 7 wickets remaining</div><h3 style="margin-top:.6em">Chotu said</h3><div class="bubble">"India is leading New Zealand by 243 runs."</div></div>
+    <div class="side after"><h3>So cricket is a card</h3><div class="bubble card2">New Zealand v India - LIVE, Day 3
+New Zealand: 356 &amp; 133/3 (46 ov)
+India: 246
+Status: New Zealand lead by 243 runs</div><p class="small" style="margin:.4em 0 0">Show the data. Skip the retelling.</p></div>
+  </div>
+  <p class="fragment small" style="margin-top:.8em">The model decides <b>which</b> tool. Your code owns <b>the facts</b>. That split makes a 1.2B model dependable.</p>
+</section>
+
+<!-- 26. CHAPTER: PARCEL -->
+<section class="chapter" data-background-color="#8a4a1f">
+  <div class="clock">0:50</div>
+  <div class="stamp"><div class="plate"><img class="art" src="assets/story/parcel.png" data-e="📦" alt="Chotu beside a tied parcel"></div></div>
+  <p class="q">stamp 5</p>
+  <h1>Ship the parcel</h1>
+  <p>Your whole stall is one HTML file.</p>
+</section>
+
+<!-- 27. PARCEL: ONE FILE -->
+<section data-lvl="4">
+  <span class="ask">⌨️ your turn, 6 minutes</span>
+  <h2>Put it on the internet</h2>
+  <ol>
+    <li class="fragment">Save <code>5-hands.html</code> as <code>index.html</code> in a new empty folder</li>
+    <li class="fragment"><b>Fastest:</b> drag that folder onto <code>app.netlify.com/drop</code></li>
+    <li class="fragment"><b>Or:</b> GitHub → new repo → upload <code>index.html</code> → Settings → Pages</li>
+    <li class="fragment">Open the link on your phone's browser or a friend's laptop</li>
+  </ol>
+  <p class="small fragment">The model downloads on their first visit, then it's cached. <b>Nothing to host except one file.</b> No server, no key.</p>
+</section>
+
+<!-- 28. SHOW OFF -->
+<section data-lvl="5">
+  <span class="ask">📣 paste your link</span>
+  <h2>Time to show off</h2>
+  <img class="art hero" style="max-height:260px" src="assets/story/parcel.png" alt="Chotu beside a tied parcel" onerror="this.remove()">
+  <p class="fragment">Drop your URL in the chat. I'll open 2 or 3 live.</p>
+  <p class="small fragment">Pick a new persona. Rename him. Change the welcome message. It's yours.</p>
+</section>
+
+<!-- 29. CLOSING: WIFI OFF AGAIN -->
+<section data-lvl="5">
+  <p class="q">back to the stall</p>
+  <h2>Wi-Fi off, one last time</h2>
+  <img class="art hero" style="max-height:300px" src="assets/story/epilogue.png" alt="Chotu with a full stamp card and a crossed-out Wi-Fi symbol" onerror="this.remove()">
+  <p class="big fragment center">The tower still drops. <span class="brandc">The Chai Stall still works.</span></p>
+</section>
+
+<!-- 30. RECAP -->
+<section data-lvl="5">
+  <h2>Your stamp card, full</h2>
+  <ul class="tick">
+    <li class="fragment">A chatbot <b>running live in your browser</b>, built by you</li>
+    <li class="fragment">An LLM running locally: <b>zero cost, no API keys</b></li>
+    <li class="fragment">A custom <b>persona</b> that <b>remembers</b> the conversation</li>
+    <li class="fragment">A <b>single HTML file</b> you can share, remix and show off</li>
+    <li class="fragment">An agent that uses <b>tools</b>: live cricket, weather, a calculator</li>
+  </ul>
+</section>
+
+<!-- 31. NEXT -->
+<section data-lvl="5">
+  <h2>Take Chotu home</h2>
+  <div class="cards" style="grid-template-columns:repeat(3,1fr)">
+    <div class="card"><div class="ic"><img class="art" src="assets/story/next-persona.png" data-e="🎭" alt="Chotu in different hats"></div><b>New character</b><span class="s">a quiz master, a tutor, a cricket commentator</span></div>
+    <div class="card"><div class="ic"><img class="art" src="assets/story/next-tool.png" data-e="🛠️" alt="Chotu with a fifth arm"></div><b>Fourth tool</b><span class="s">a function, one line in <code>TOOLS</code>, one example</span></div>
+    <div class="card"><div class="ic"><img class="art" src="assets/story/next-voice.png" data-e="🔊" alt="Chotu with a megaphone"></div><b>Give him a voice</b><span class="s"><code>speechSynthesis</code> is built into the browser</span></div>
+  </div>
+  <p class="small" style="margin-top:1.4em">Everything is in <b>github.com/nkthakur48/chotu-chai-stall</b>. Questions now, or find me after.</p>
+</section>
+
+</div>
+</div>
+<script src="vendor/reveal.min.js"></script>
+<script>
+  Reveal.initialize({ hash: true, fragmentInURL: false, slideNumber: 'c/t', transition: 'fade', width: 1280, height: 720, margin: 0.06 });
+
+  // stamp strip: data-lvl on a slide = stamps earned from there on; slides before the first one hide the strip
+  const grow = document.getElementById('grow');
+  let lvl, lit = 0;
+  document.querySelectorAll('.slides > section').forEach(s => { if (s.dataset.lvl !== undefined) lvl = s.dataset.lvl; else if (lvl !== undefined) s.dataset.lvl = lvl; });
+  const mark = e => {
+    const n = e.currentSlide.dataset.lvl, dark = e.currentSlide.classList.contains('chapter');
+    grow.style.display = n !== undefined && !dark ? 'block' : 'none';
+    document.getElementById('repo').classList.toggle('dark', dark);
+    [...grow.children].forEach((c, i) => { c.classList.remove('new'); c.classList.toggle('on', i < n); });
+    if (n > lit) { const c = grow.children[n - 1]; void c.offsetWidth; c.classList.add('new'); }  // a stamp was just earned: thump it
+    lit = +n || 0;
+  };
+  Reveal.on('ready', mark);
+  Reveal.on('slidechanged', mark);
+</script>
+</body>
+</html>

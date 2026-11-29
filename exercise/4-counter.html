@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Chotu</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    :root { --bg: #f6efe3; --ink: #1f1b16; --muted: #6b6258; --accent: #8a4a1f; --saffron: #f4a30a; --line: #e0d3bf; --code: #efe4d0; --warn: #8a5300; }
+    body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--ink); height: 100vh; display: flex; flex-direction: column; }
+    code, pre, #model-tag, #loading-status, .status-pill, .message.meta { font-family: ui-monospace, monospace; }
+
+    /* loading screen */
+    #loading { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; gap: 1rem; padding: 2rem; text-align: center; }
+    #loading h2 { font-size: 1.5rem; font-weight: 800; }
+    #model-tag, .status-pill { font-size: .7rem; font-weight: 600; color: var(--accent); background: #fff3d6; border: 1px solid #f0d9a3; border-radius: 999px; padding: .25rem .8rem; }
+    #loading-status { color: var(--muted); font-size: .8rem; min-height: 1.4em; }
+    .progress-bar { width: 320px; max-width: 100%; height: 8px; background: var(--code); border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
+    .progress-fill { height: 100%; width: 0%; background: var(--accent); transition: width .3s; }
+
+    /* chat */
+    #app { display: none; flex-direction: column; height: 100vh; max-width: 860px; width: 100%; margin: 0 auto; }
+    .header { padding: .8rem 1.2rem; display: flex; align-items: center; justify-content: space-between; border-bottom: 2px solid var(--line); }
+    .header-title { display: flex; align-items: center; gap: .6rem; }
+    .header-title img { width: 38px; height: 38px; object-fit: contain; mix-blend-mode: multiply; }
+    .header h1 { font-size: 1.3rem; font-weight: 800; }
+    .status-pill { display: inline-flex; align-items: center; gap: .4rem; text-transform: uppercase; letter-spacing: .03em; }
+    .status-pill .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--saffron); }
+    #clear-btn, #menu-btn { background: #fff; border: 2px solid var(--line); color: var(--muted); padding: .3rem .8rem; border-radius: 8px; cursor: pointer; font: inherit; font-size: .8rem; }
+    #clear-btn:hover, #menu-btn:hover { color: var(--ink); border-color: var(--accent); }
+    #chat-messages { flex: 1; overflow-y: auto; padding: 1.2rem; display: flex; flex-direction: column; gap: .7rem; }
+    .message { max-width: 80%; padding: .65rem .95rem; line-height: 1.55; font-size: .95rem; word-wrap: break-word; white-space: pre-wrap; }
+    .message.user { align-self: flex-end; background: var(--accent); color: #fff; border-radius: 14px 14px 0 14px; }
+    .message.assistant, .message.thinking { align-self: flex-start; background: #fff; border: 2px solid var(--line); border-radius: 14px 14px 14px 0; }
+    .message.thinking { color: var(--muted); font-style: italic; }
+    .message.welcome { align-self: center; color: var(--muted); font-size: .85rem; text-align: center; max-width: 90%; }
+    .message.meta { align-self: flex-start; padding: 0 0 0 .3rem; font-size: .65rem; color: var(--accent); margin-top: -.4rem; }
+    /* the menu board */
+    .message.menu { align-self: flex-start; width: min(92%, 420px); background: #fffdf7; border: 3px solid var(--accent); border-radius: 12px; white-space: normal; padding: .65rem 1.1rem .8rem; box-shadow: 0 2px 0 var(--line); }
+    .menu-title { display: block; text-align: center; font-size: 1.05rem; font-weight: 800; color: var(--accent); letter-spacing: .02em; padding-bottom: .5rem; margin-bottom: .2rem; border-bottom: 2px dashed var(--line); }
+    .menu-section { margin: .5rem 0 .1rem; font-size: .72rem; font-weight: 800; text-transform: uppercase; letter-spacing: .1em; color: var(--warn); }
+    .menu-item { display: flex; align-items: baseline; gap: .4rem; font-size: .9rem; line-height: 1.45; }
+    .menu-item i { flex: 1; border-bottom: 2px dotted #cdbda3; transform: translateY(-.25em); }
+    .menu-item b { font-weight: 700; }
+    .menu-ask { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .6rem; }
+    .menu-ask button { font: inherit; font-size: .82rem; padding: .3rem .8rem; border-radius: 999px; border: 2px solid var(--line); background: #fff; color: var(--ink); cursor: pointer; text-align: left; }
+    .menu-ask button:hover { border-color: var(--accent); background: #fff3d6; }
+    .menu small { display: block; color: var(--muted); margin-top: .5rem; font-size: .76rem; }
+    .input-bar { display: flex; gap: .6rem; padding: .9rem 1.2rem; border-top: 2px solid var(--line); }
+    .input-bar input { flex: 1; padding: .6rem .9rem; background: #fff; border: 2px solid var(--line); border-radius: 8px; color: var(--ink); font: inherit; font-size: .95rem; outline: none; }
+    .input-bar input:focus { border-color: var(--accent); }
+    .input-bar button { padding: .6rem 1.3rem; background: var(--accent); color: #fff; border: 0; border-radius: 8px; font: inherit; font-size: .95rem; font-weight: 600; cursor: pointer; }
+    .input-bar button:disabled { opacity: .4; cursor: default; }
+  </style>
+</head>
+<body>
+
+  <!-- Loading screen (visible while the model downloads) -->
+  <div id="loading">
+    <img src="../assets/story/kettle.png" alt="" style="height:130px;mix-blend-mode:multiply" onerror="this.remove()">
+    <h2>Chotu is warming the kettle</h2>
+    <div id="model-tag">LFM2.5-1.2B · q4f16 · WebGPU</div>
+    <div class="progress-bar"><div class="progress-fill" id="progress"></div></div>
+    <div id="loading-status">Initializing...</div>
+  </div>
+
+  <!-- Chat app (hidden until the model is ready) -->
+  <div id="app">
+    <div class="header">
+      <div class="header-title">
+        <img src="../assets/story/character.png" alt="" onerror="this.remove()">
+        <h1 id="agent-name">Chotu</h1>
+      </div>
+      <div style="display:flex; align-items:center; gap:.7rem;">
+        <span class="status-pill"><span class="dot"></span>Local · GPU</span>
+        <button id="menu-btn">Menu</button>
+        <button id="clear-btn">Clear Chat</button>
+      </div>
+    </div>
+    <div id="chat-messages"></div>
+    <div class="input-bar">
+      <input type="text" id="input" placeholder="Type a message..." />
+      <button id="send">Send</button>
+    </div>
+  </div>
+
+  <script src="stall.js" data-page="4"></script>  <!-- Chotu and your stamp card: workshop only, the page works without it -->
+  <script type="module">
+    import { CreateMLCEngine } from "https://esm.run/@mlc-ai/web-llm@0.2.89";
+
+    // ============================================================
+    // CUSTOMIZE YOUR AGENT HERE
+    // ============================================================
+    const AGENT_NAME = "Chotu";
+    // The Chai Stall menu, prices in rupees. Edit it: the menu board is drawn from it and Chotu answers from it.
+    const MENU = {
+      "Chai": [["Cutting chai", 10], ["Masala chai", 15], ["Ginger chai", 15], ["Elaichi chai", 20], ["Kulhad chai", 25]],
+      "Snacks": [["Samosa", 20], ["Vada pav", 25], ["Bun maska", 30], ["Pakoda", 30]],
+    };
+    const SYSTEM_PROMPT = `Your name is Chotu. You are a cheerful helper at the Chai Stall. Answer in 1-2 short sentences. If the customer tells you their name, remember it.` + menuForPrompt();
+    const WELCOME_MESSAGE = "Namaste! I'm Chotu. I run on your laptop's GPU: no servers, no API keys. Here's our menu. What can I get you?";
+    // ============================================================
+
+    // Turns MENU into text for Chotu. Without it a small model invents prices (we saw "a samosa is typically 40 to 60 rupees").
+    // The "cheapest chai" line is worked out here, because the model gets that one wrong on its own.
+    function menuForPrompt() {
+      const section = (name) => `${name}: ${MENU[name].map(([item, price]) => `${item} ₹${price}`).join(", ")}.`;
+      const cheapest = [...(MENU.Chai || Object.values(MENU)[0])].sort((a, b) => a[1] - b[1])[0];
+      return `\nOur menu, prices in rupees.\n${Object.keys(MENU).map(section).join("\n")}\nThe cheapest chai is ${cheapest[0]} ₹${cheapest[1]}.\nOnly quote prices from this menu. If something is not on the menu, say we don't sell it.`;
+    }
+
+    const loadingEl = document.getElementById("loading");
+    const appEl = document.getElementById("app");
+    const progressEl = document.getElementById("progress");
+    const loadingStatus = document.getElementById("loading-status");
+    const chatMessages = document.getElementById("chat-messages");
+    const inputEl = document.getElementById("input");
+    const sendBtn = document.getElementById("send");
+    const clearBtn = document.getElementById("clear-btn");
+
+    document.getElementById("agent-name").textContent = AGENT_NAME;
+    document.title = AGENT_NAME;
+
+    // --- Load the model (Hugging Face the first time, your browser's cache after that) ---
+    const engine = await CreateMLCEngine("LFM2.5-1.2B-Instruct-q4f16_1-MLC", {
+      initProgressCallback: ({ text, progress }) => {
+        loadingStatus.textContent = text;
+        if (progress !== undefined) progressEl.style.width = (progress * 100) + "%";
+      }
+    });
+
+    loadingEl.style.display = "none";
+    appEl.style.display = "flex";
+
+    // --- DOM helpers (textContent only: nothing the model or a tool says is ever run as HTML) ---
+    function addMessage(type, text) {
+      const div = document.createElement("div");
+      div.className = "message " + type;
+      div.textContent = text;
+      chatMessages.appendChild(div);
+      chatMessages.scrollTop = chatMessages.scrollHeight;
+      return div;
+    }
+    let generating = false;
+    function setInputEnabled(enabled) {
+      sendBtn.disabled = !enabled;
+      inputEl.disabled = !enabled;
+      generating = !enabled;
+    }
+
+    // --- Chat state ---
+    // sessionStorage keeps the chat when you refresh the page (and forgets it when you close the tab).
+    // The system message is not saved, so editing SYSTEM_PROMPT above still works.
+    const KEY = "chotu-memory:" + location.pathname;
+    const saved = JSON.parse(sessionStorage.getItem(KEY) || "[]");
+    let chatHistory = [{ role: "system", content: SYSTEM_PROMPT }, ...saved];
+    const save = () => sessionStorage.setItem(KEY, JSON.stringify(chatHistory.slice(1).slice(-20)));   // last 20 messages
+
+    // --- The menu board, drawn from MENU. Shown on landing, with the Menu button, and when someone types "menu" or "help". ---
+    const MENU_QUESTIONS = ["How much is a samosa?", "Recommend me a snack."];
+    const asksForMenu = (text) => /^\s*(show( me)?|see|open)?\s*(the\s+)?(menu|help)\s*[?!.]*\s*$/i.test(text);
+    function showMenu() {
+      const board = document.createElement("div");
+      board.className = "message menu";
+      const title = document.createElement("b");
+      title.className = "menu-title"; title.textContent = "The Chai Stall · Menu";
+      board.append(title);
+      for (const [section, items] of Object.entries(MENU)) {
+        const head = document.createElement("div");
+        head.className = "menu-section"; head.textContent = section;
+        board.append(head);
+        for (const [item, price] of items) {
+          const row = document.createElement("div"), name = document.createElement("span"), dots = document.createElement("i"), cost = document.createElement("b");
+          row.className = "menu-item"; name.textContent = item; cost.textContent = "₹" + price;
+          row.append(name, dots, cost); board.append(row);
+        }
+      }
+      const asks = document.createElement("div");
+      asks.className = "menu-ask";
+      for (const question of MENU_QUESTIONS) {
+        const btn = document.createElement("button");
+        btn.textContent = question;
+        btn.onclick = () => { if (!generating) sendMessage(question); };
+        asks.append(btn);
+      }
+      const hint = document.createElement("small");
+      hint.textContent = 'Tap a question, or type your own. Type "menu" to see this again.';
+      board.append(asks, hint);
+      chatMessages.appendChild(board);
+      board.scrollIntoView({ block: "start" });   // the board is tall: show it from the top, not the bottom
+    }
+
+    // Adding up a bill is arithmetic, and a small model gets it wrong (we saw ₹60 for a ₹50 order, and a bill that added up
+    // the whole menu). So the page says so, and the next chapter gives Chotu a tool for it.
+    const asksForBill = (text) => /\b(bill|total|add up|owe|altogether|come to|comes to|how much for)\b/i.test(text);
+    const BILL_LATER = "I can quote prices, but adding up a bill is a job for a tool. We'll give Chotu one in the next chapter!";
+
+    // --- Send + stream ---
+    async function sendMessage(userText) {
+      if (asksForMenu(userText)) { addMessage("user", userText); showMenu(); return; }   // "menu" is answered by the page, not the model
+      chatHistory.push({ role: "user", content: userText });
+      addMessage("user", userText);
+      if (asksForBill(userText)) {   // a bill: not this chapter's job
+        addMessage("assistant", BILL_LATER);
+        chatHistory.push({ role: "assistant", content: BILL_LATER });
+        save();
+        return;
+      }
+      setInputEnabled(false);
+      const thinkingEl = addMessage("thinking", "Thinking...");
+
+      try {
+        const chunks = await engine.chat.completions.create({ messages: chatHistory, stream: true });
+        thinkingEl.remove();
+        const assistantEl = addMessage("assistant", "");
+        const startTime = performance.now();
+
+        let reply = "";
+        for await (const chunk of chunks) {
+          reply += chunk.choices[0]?.delta.content || "";
+          assistantEl.textContent = reply;
+          chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+
+        const seconds = (performance.now() - startTime) / 1000;
+        addMessage("meta", `⚡ ~${Math.round((reply.length / 4) / seconds)} tok/s · on-device`);
+        chatHistory.push({ role: "assistant", content: reply });
+        save();
+      } catch (e) {
+        thinkingEl.remove();
+        addMessage("welcome", "Something broke: " + e.message);
+      }
+      setInputEnabled(true);
+      inputEl.focus();
+    }
+
+    addMessage("welcome", WELCOME_MESSAGE);
+    saved.forEach((m) => addMessage(m.role === "user" ? "user" : "assistant", m.content));   // draw the saved chat again
+    if (!saved.length) showMenu();                                                          // a fresh visit starts with the menu board
+    document.getElementById("menu-btn").addEventListener("click", showMenu);
+    inputEl.focus();
+
+    sendBtn.addEventListener("click", () => {
+      const text = inputEl.value.trim();
+      if (text && !generating) { inputEl.value = ""; sendMessage(text); }
+    });
+    inputEl.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !generating) sendBtn.click();
+    });
+    clearBtn.addEventListener("click", () => {
+      chatHistory = [{ role: "system", content: SYSTEM_PROMPT }];
+      sessionStorage.removeItem(KEY);
+      chatMessages.innerHTML = "";
+      addMessage("welcome", WELCOME_MESSAGE);
+      showMenu();
+      inputEl.focus();
+    });
+  </script>
+</body>
+</html>

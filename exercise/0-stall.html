@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>0 · Stall</title>
+</head>
+<body>
+  <script src="stall.js"></script>  <!-- Chotu, your stamp card and your next quest -->
+
+  <p id="status">No brain yet.</p>
+  <input id="input" placeholder="Ask something...">
+  <button id="send">Send</button>
+  <p id="output"></p>
+
+  <script type="module">
+    const statusEl = document.getElementById("status");
+    const outputEl = document.getElementById("output");
+
+    // ---- Chapter 1 · a brain ----
+    // Import WebLLM and load the model here.
+
+
+    // ---- Chapter 2 · masala ---- (later)
+
+    // ---- Chapter 3 · memory ---- (later)
+
+    async function ask(userText) {
+      // Send userText to the model and put the reply in outputEl.
+
+    }
+
+    // Hands your code to the page: it calls ask() when you press Send. Nothing to change here.
+    nest.start(ask, typeof engine === "undefined" ? null : engine);
+  </script>
+</body>
+</html>

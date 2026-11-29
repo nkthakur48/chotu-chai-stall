@@ -1,0 +1,22 @@
+# Allowlist: ignore everything, then re-include
+*
+!.gitignore
+!README.md
+!index.html
+!slides.html
+!speaker-notes.md
+!pre-workshop-guide.md
+!tools.js
+!tools.test.mjs
+!check.mjs
+!bench.html
+!run-bench.mjs
+!exercise/
+!exercise/*.html
+!exercise/*.js
+!vendor/
+!vendor/**
+!assets/
+!assets/**
+.DS_Store
+assets/story/README.md

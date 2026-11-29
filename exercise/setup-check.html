@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Is your tab ready?</title>
+  <style>
+    body { font: 17px/1.5 system-ui, sans-serif; background: #f6efe3; color: #1f1b16; max-width: 640px; margin: 2em auto; padding: 0 1.2em; }
+    h1 { margin-bottom: .2em; } p.sub { color: #6b6258; margin-top: 0; }
+    li { list-style: none; padding: .45em .8em; margin: .35em 0; background: #fff; border: 2px solid #e0d3bf; border-radius: 10px; }
+    li.ok { border-color: #2f7d4f; } li.bad { border-color: #b42318; } li.wait { color: #6b6258; }
+    li b { margin-right: .4em; } ul { padding: 0; }
+    button { font: inherit; font-weight: 600; padding: .6em 1.4em; border: 0; border-radius: 8px; background: #8a4a1f; color: #fff; cursor: pointer; margin: .6em 0; }
+    button:disabled { opacity: .4; cursor: default; }
+    .bar { height: 10px; background: #efe4d0; border: 1px solid #e0d3bf; border-radius: 999px; overflow: hidden; } .bar div { height: 100%; width: 0; background: #8a4a1f; transition: width .3s; }
+    .bar.busy div { width: 100% !important; background: repeating-linear-gradient(45deg, #8a4a1f 0 12px, #f4a30a 12px 24px); background-size: 34px 34px; animation: slide 1s linear infinite; opacity: .55; }
+    @keyframes slide { to { background-position: 34px 0; } }
+    #msg { font: 13px ui-monospace, monospace; color: #6b6258; min-height: 1.5em; margin-top: .4em; }
+    code { background: #efe4d0; padding: .1em .4em; border-radius: 4px; }
+  </style>
+</head>
+<body>
+  <h1><img src="../assets/story/kettle.png" alt="" style="height:1.6em;vertical-align:-.45em;mix-blend-mode:multiply" onerror="this.replaceWith('☕ ')"> Is your tab ready?</h1>
+  <p class="sub">Two minutes, once, on good wifi. After this Chotu works with the wifi off.</p>
+  <ul id="checks"></ul>
+
+  <button id="warm" disabled>Warm the kettle</button>
+  <button id="forget" hidden style="background:#fff;color:#6b6258;border:2px solid #e0d3bf">Forget the model</button>
+  <div class="bar" id="bar"><div id="fill"></div></div>
+  <div id="msg"></div>
+  <p class="sub">Use the <b>same address</b> for every workshop file (<code id="origin"></code>): the browser keeps the model per address.</p>
+
+  <script type="module">
+    import { CreateMLCEngine, hasModelInCache, deleteModelAllInfoInCache } from "https://esm.run/@mlc-ai/web-llm@0.2.89";
+    const MODEL = "LFM2.5-1.2B-Instruct-q4f16_1-MLC";
+    const list = document.getElementById("checks"), msg = document.getElementById("msg"), warm = document.getElementById("warm");
+    document.getElementById("origin").textContent = location.origin;
+    const row = (text, state) => { const li = document.createElement("li"); li.className = state; li.innerHTML = `<b>${{ ok: "✅", bad: "❌", wait: "…" }[state]}</b>${text}`; list.append(li); return li; };
+
+    let ready = false;
+    if (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol !== "https:") row("Open this page from Live Server (http://localhost…), not from a file.", "bad");
+    else if (!navigator.gpu) row("No WebGPU in this browser. Use a recent Chrome or Edge.", "bad");
+    else {
+      const a = await navigator.gpu.requestAdapter();
+      if (!a) row("WebGPU is on, but no GPU was found. Check <code>chrome://gpu</code>.", "bad");
+      else {
+        row(`WebGPU works. GPU: ${a.info?.description || a.info?.vendor || "found"}`, "ok");
+        if (a.info?.isFallbackAdapter ?? a.isFallbackAdapter) row("It is running on the CPU. It will work, slowly.", "bad");
+        a.features.has("shader-f16") ? row("shader-f16 supported (this model needs it).", "ok") : row("No shader-f16 on this GPU. Ask for help.", "bad");
+        const { quota = 0, usage = 0 } = (await navigator.storage?.estimate?.()) || {};
+        const free = (quota - usage) / 1e9;
+        free > 2 ? row(`${free.toFixed(1)} GB free browser storage.`, "ok") : row(`Only ${free.toFixed(1)} GB free browser storage: the model needs about 1 GB.`, "bad");
+        ready = a.features.has("shader-f16");
+      }
+    }
+    // Is the model already in this browser? (WebLLM keeps it in the Cache API, per address.)
+    const modelRow = row("Checking whether the model is already downloaded…", "wait");
+    async function showModel() {
+      const cached = await hasModelInCache(MODEL);
+      modelRow.className = cached ? "ok" : "wait";
+      modelRow.innerHTML = cached
+        ? `<b>✅</b>Model already downloaded in this browser. The wifi can go off.`
+        : `<b>⬜</b>Model not downloaded yet (about 700 MB). Press the button on good wifi.`;
+      warm.textContent = cached ? "Check that it loads" : "Warm the kettle (downloads ~700 MB)";
+      forget.hidden = !cached;
+    }
+    const forget = document.getElementById("forget");
+    forget.onclick = async () => { await deleteModelAllInfoInCache(MODEL); document.getElementById("fill").style.width = "0"; await showModel(); };
+    await showModel();
+    warm.disabled = !ready;
+
+    warm.onclick = async () => {
+      warm.disabled = true; forget.hidden = true;
+      const li = row("Loading the model…", "wait"), t0 = performance.now(), bar = document.getElementById("bar");
+      const secs = () => Math.round((performance.now() - t0) / 1000);
+      let step = "";
+      bar.classList.add("busy");   // moving stripes until the first file lands: WebLLM reports progress per file, and the first one is 67 MB
+      const tick = setInterval(() => { msg.textContent = `${secs()} s · ${step || "starting…"}${bar.classList.contains("busy") ? " · the first file is the biggest, the bar starts moving after it" : ""}`; }, 1000);
+      try {
+        await CreateMLCEngine(MODEL, { initProgressCallback: ({ text, progress }) => {
+          step = text.replace(/ It can take a while.*/, "");
+          if (progress > 0) { bar.classList.remove("busy"); document.getElementById("fill").style.width = progress * 100 + "%"; }
+        } });
+        li.className = "ok"; li.innerHTML = `<b>✅</b>Chotu loaded in ${secs()} s. You can turn the wifi off now.`;
+      } catch (e) { li.className = "bad"; li.innerHTML = "<b>❌</b>" + e.message; }
+      clearInterval(tick); bar.classList.remove("busy"); msg.textContent = "";
+      warm.disabled = !ready;
+      await showModel();
+    };
+  </script>
+</body>
+</html>
