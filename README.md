@@ -37,6 +37,6 @@ Start with [`setup-check.html`](exercise/setup-check.html) to confirm your brows
 - `assets/`, `vendor/`: images, Reveal.js, fonts
 
 <p align="center">
-  <img src="assets/qr-nishant.png" alt="LinkedIn QR code" width="120"><br>
+  <a href="https://www.linkedin.com/in/nishantkthakur"><img src="assets/qr-nishant.png" alt="LinkedIn QR code" width="120"></a><br>
   <sub>Scan to connect with Nishant Kumar Thakur on LinkedIn</sub>
 </p>
