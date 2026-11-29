@@ -33,7 +33,6 @@ Start with [`setup-check.html`](exercise/setup-check.html) to confirm your brows
 - `index.html`: attendee landing page
 - `slides.html`: Reveal.js deck
 - `exercise/`: the chapter files above
-- `tools.js`: cricket/weather/calc tools (copied into `5-hands.html`); test with `node tools.test.mjs`
 - `pre-workshop-guide.md`: attendee setup guide
 - `assets/`, `vendor/`: images, Reveal.js, fonts
 

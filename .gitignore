@@ -5,8 +5,6 @@
 !index.html
 !slides.html
 !pre-workshop-guide.md
-!tools.js
-!tools.test.mjs
 !exercise/
 !exercise/*.html
 !exercise/*.js
